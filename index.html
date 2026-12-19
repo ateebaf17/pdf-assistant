@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Local PDF Assistant</title>
+<meta name="claude:search" content="A full PDF assistant web app with a sliding sidebar, ChatGPT-style chat, multiple PDF uploads and preview, summaries, key definitions, study notes, MCQs, flashcards, quizzes, question banks and revision sheets. Everything runs in the browser and is saved locally. Burgundy theme with light and dark modes.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--bg:#fbf7f8;--card:#fff;--text:#2b1a1f;--muted:#7d6169;--line:#ecdde1;--accent:#800020;--accent-t:#fff;--soft:#f6e9ed;--mark:#f3c6d0;--sb:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17090d;--card:#25121a;--text:#f3e6e9;--muted:#b9959d;--line:#4a2430;--accent:#c4476a;--accent-t:#fff;--soft:#34161f;--mark:#6b1d33;--sb:#1e0e14}}
+:root[data-theme="dark"]{--bg:#17090d;--card:#25121a;--text:#f3e6e9;--muted:#b9959d;--line:#4a2430;--accent:#c4476a;--accent-t:#fff;--soft:#34161f;--mark:#6b1d33;--sb:#1e0e14}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.app{display:flex;height:100%;overflow:hidden}
+.sb{width:290px;flex:none;background:var(--sb);border-right:1px solid var(--line);display:flex;flex-direction:column;transition:margin-left .3s ease,transform .3s ease}
+.app.closed .sb{margin-left:-290px}
+.brand{padding:16px 16px 8px;font-weight:700;color:var(--accent);font-size:1.1rem}
+.sbs{padding:0 12px 8px}
+.sbs input{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+#gsr{max-height:30%;overflow:auto;padding:0 12px}
+.nav{flex:1;overflow:auto;padding:4px 8px 12px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer}
+.nav button:hover{background:var(--soft)}
+.nav button.on{background:var(--accent);color:var(--accent-t)}
+.ic{width:19px;height:19px;flex:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+.burger{width:40px;height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;display:grid;place-content:center;gap:6px}
+.burger span{display:block;width:20px;height:2px;background:var(--text);border-radius:2px}
+.top h1{font-size:1.05rem;margin:0}
+.view{flex:1;overflow:auto;padding:16px}
+.view.chatv{display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}
+.wrap{max-width:900px;margin:auto;width:100%}
+.scrim{display:none}
+@media(max-width:768px){
+ .sb{position:fixed;z-index:50;top:0;bottom:0;left:0;margin-left:0!important;transform:translateX(-105%);box-shadow:0 0 30px rgba(0,0,0,.3)}
+ .app:not(.closed) .sb{transform:none}
+ .app:not(.closed) .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.muted{color:var(--muted);font-size:.88rem}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:.9rem}
+.btn:hover{background:var(--soft)}
+.btn.p{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+.btn.on{background:var(--soft);border-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+input[type=text],input[type=number],select{padding:8px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);min-width:0}
+.grow{flex:1}
+#msgs{flex:1;overflow:auto;padding:6px 2px}
+.m{display:flex;margin:10px 0}.m.u{justify-content:flex-end}
+.bub{max-width:85%;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);word-wrap:break-word}
+.u .bub{background:var(--accent);color:var(--accent-t);border-color:var(--accent);border-bottom-right-radius:4px}
+.a .bub{border-bottom-left-radius:4px}
+.bub p{margin:.3em 0}.bub ul{margin:.3em 0;padding-left:1.2em}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.acts .btn{padding:3px 8px}
+.dn{transform:rotate(180deg)}
+.src{border-left:3px solid var(--accent);padding:4px 10px;margin:6px 0;background:var(--bg);font-size:.88rem;border-radius:0 8px 8px 0}
+mark{background:var(--mark);color:inherit;border-radius:3px}
+.dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--muted);animation:b 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.inp{display:flex;gap:8px;padding-top:8px}
+.inp input{flex:1;padding:12px 14px;border-radius:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.85rem;cursor:pointer;background:var(--card)}
+label.chip input{margin-right:5px}
+canvas{max-width:100%;height:auto;border:1px solid var(--line);margin:6px 0;display:block}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--accent);color:var(--accent-t);padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:99}
+#toast.on{opacity:1}
+details summary{cursor:pointer}
+h3,h4,h5{margin:.7em 0 .3em}
+.bad{color:#c0392b}.ok{color:#1b8a4b}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+ <aside class="sb">
+  <div class="brand">📄 PDF Assistant</div>
+  <div class="sbs"><input id="gs" type="text" placeholder="Search conversations and documents"></div>
+  <div id="gsr"></div>
+  <nav class="nav" id="nav"></nav>
+ </aside>
+ <div class="scrim" id="scrim"></div>
+ <div class="main">
+  <div class="top"><button class="burger" id="burger" aria-label="Toggle sidebar"><span></span><span></span></button><h1 id="ttl"></h1></div>
+  <div class="view" id="view"></div>
+ </div>
+</div>
+<div id="toast"></div>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const IC={plus:'<path d="M12 5v14M5 12h14"/>',chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',recent:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',folder:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',set:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>',conv:'<path d="M4 5h16v11H9l-5 4z"/>',send:'<path d="M5 12h14M13 6l6 6-6 6"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',dl:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',up:'<path d="M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1.2 2 3l-.5 3H19a2 2 0 0 1 2 2l-1.5 7a2 2 0 0 1-2 1.5H7"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+
+/* ---------- storage (IndexedDB, falls back to memory) ---------- */
+const MEM={},BL={};let _db=null;
+const DB={open(){return _db||(_db=new Promise(res=>{try{const r=indexedDB.open("pdfassist",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}}))},
+ async get(k){const d=await this.open();if(!d)return MEM[k];return new Promise(res=>{try{const r=d.transaction("kv").objectStore("kv").get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(MEM[k])}catch(e){res(MEM[k])}})},
+ async set(k,v){MEM[k]=v;const d=await this.open();if(!d)return;return new Promise(res=>{try{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=res;t.onerror=res}catch(e){res()}})},
+ async del(k){delete MEM[k];const d=await this.open();if(!d)return;try{d.transaction("kv","readwrite").objectStore("kv").delete(k)}catch(e){}}};
+let S={docs:[],convs:[],created:[],settings:{theme:"light",font:"M",topk:3,showsrc:true},nextId:1,cur:null};
+let T={page:"chat",gen:null,off:new Set(),folder:null,confirm:false,open:innerWidth>768};
+let st=null;function save(){clearTimeout(st);st=setTimeout(()=>DB.set("state",JSON.parse(JSON.stringify(S))),250)}
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
+function dl(name,data,mime){const a=document.createElement("a");a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||"text/plain"}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Download started (works in the downloaded copy of the site)")}
+const stamp=t=>new Date(t).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});
+
+/* ---------- text tools (extractive, nothing invented) ---------- */
+const STOP=new Set("the does and for that with this from have are was were been being has had not but they their there which what when where who whom whose will would could should can may might also than then them these those such into over under about more most some any all each other its our your you his her she him one two use used using based very many much per via within without between after before during while because however therefore thus".split(" "));
+const PRON=new Set(["this","that","it","there","these","those","which","he","she","they","we","who"]);
+const words=s=>s.toLowerCase().match(/[a-z][a-z\-']+/g)||[];
+const toks=s=>(s.toLowerCase().match(/[a-z0-9][a-z0-9\-']*/g)||[]).filter(w=>!STOP.has(w)).map(w=>w.length>4&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w);
+const HEAD=/^(?:(?:chapter|unit|section|module)\s+\d+.*|\d+(?:\.\d+)?\.?\s+[A-Z][^.:]{3,60})$/i;
+const splitS=t=>t.replace(/\s+/g," ").split(/(?<=[.!?])\s+(?=[A-Z0-9"(])/).map(s=>s.trim()).filter(Boolean);
+const sentences=t=>splitS(t.split("\n").filter(l=>!HEAD.test(l.trim())).join(" ")).filter(s=>s.length>=40&&s.length<=400);
+const freq=t=>{const m={};words(t).forEach(w=>{if(!STOP.has(w)&&w.length>3)m[w]=(m[w]||0)+1});return m};
+const keywords=(t,n=15)=>Object.entries(freq(t)).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0]);
+function points(t,n=8){const f=freq(t);return sentences(t).map((s,i)=>{const w=words(s);return{i,s,v:w.reduce((a,x)=>a+(f[x]||0),0)/(Math.sqrt(w.length)+1)}}).sort((a,b)=>b.v-a.v).slice(0,n).sort((a,b)=>a.i-b.i).map(x=>x.s)}
+const DEF=/^(?:An?\s+|The\s+)?([A-Z][\w\-\s]{2,40}?)\s+(?:is|are|refers to|is defined as|means|can be defined as)\s+(.{20,})$/;
+function definitions(t,n=15){const o=[];for(const s of sentences(t)){const m=DEF.exec(s);if(m){const term=m[1].trim(),w=term.split(/\s+/);if(w.length<=5&&!PRON.has(w[0].toLowerCase()))o.push([term,m[2].trim()])}}return o.slice(0,n)}
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const re=k=>new RegExp("\\b"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i");
+function mcqs(t,n=8){const r=rng(1),kws=keywords(t,40),used=new Set(),out=[];for(const s of points(t,n*3)){const k=kws.find(k=>!used.has(k)&&re(k).test(s));if(!k)continue;used.add(k);const pool=kws.filter(x=>x!==k);if(pool.length<3)continue;const opts=shuffle(shuffle(pool.slice(),r).slice(0,3).concat(k),r);out.push({q:"Fill in the blank: "+s.replace(re(k),"_____"),options:opts,answer:opts.indexOf(k)});if(out.length>=n)break}return out}
+function flashcards(t,n=12){const c=definitions(t,n).map(([a,b])=>["What is "+a+"?",b]);for(const m of mcqs(t,n)){if(c.length>=n)break;c.push([m.q.replace("Fill in the blank: ","Complete: "),m.options[m.answer]])}return c.slice(0,n)}
+function questions(t,kind,n=8){const o=[],ss=sentences(t);for(const k of keywords(t,n*3)){const rel=ss.filter(s=>re(k).test(s));if(!rel.length)continue;let q,a;if(kind=="short"){q=`What is meant by "${k}"? (2-3 marks)`;a=rel[0]}else if(kind=="long"){q=`Explain "${k}" in detail. (8-10 marks)`;a=rel.slice(0,4).join(" ")}else{q=`Discuss the role and importance of "${k}" as described in the document.`;a=rel.slice(0,2).join(" ")}o.push([q,a]);if(o.length>=n)break}return o}
+function chapters(pages){let m=[];pages.forEach((t,i)=>{const l=t.split("\n").find(l=>HEAD.test(l.trim()));if(l)m.push([l.trim(),i+1])});if(m.length<2){m=[];for(let i=0;i<pages.length;i+=5)m.push([`Pages ${i+1}-${Math.min(i+5,pages.length)}`,i+1])}return m.map(([t,s],i)=>{const e=Math.max(i+1<m.length?m[i+1][1]-1:pages.length,s);return[t,s,e,pages.slice(s-1,e).join("\n")]})}
+const bul=a=>a.length?a.map(x=>"- "+x).join("\n"):"Not enough text found for this.";
+const KINDS=["Summary","Important points","Key definitions","Chapter-wise summary","Study notes","MCQs","Flashcards","Exam questions","Short-answer questions","Long-answer questions","Revision sheet","Quiz","Report","Topic explanation"];
+function generate(kind,pages,n){const t=pages.join("\n");if(!t.trim())return null;const R={kind,mcqs:null,cards:null},D=(k)=>bul(definitions(t,k).map(([a,b])=>`**${a}**: ${b}`));let md="";
+ if(kind=="Summary")md=bul(points(t,n));else if(kind=="Important points")md=bul(points(t,n));else if(kind=="Key definitions")md=D(n);
+ else if(kind=="Chapter-wise summary")md=chapters(pages).map(([a,s,e,x])=>`### ${a} (pages ${s}-${e})\n`+bul(points(x,3))).join("\n\n");
+ else if(kind=="MCQs"||kind=="Quiz"){R.mcqs=mcqs(t,n);md=R.mcqs.length?R.mcqs.map((m,i)=>`**Q${i+1}. ${m.q}**\n`+m.options.map((o,j)=>`- ${"ABCD"[j]}) ${o}`).join("\n")).join("\n\n")+"\n\n**Answer key:** "+R.mcqs.map((m,i)=>`Q${i+1}-${"ABCD"[m.answer]}`).join(", "):bul([])}
+ else if(kind=="Flashcards"){R.cards=flashcards(t,n);md=R.cards.length?R.cards.map(([a,b],i)=>`**Card ${i+1}**\n- Front: ${a}\n- Back: ${b}`).join("\n\n"):bul([])}
+ else if(/questions$/.test(kind)){const k={"Exam questions":"exam","Short-answer questions":"short","Long-answer questions":"long"}[kind],q=questions(t,k,n);md=q.length?q.map(([a,b],i)=>`**Q${i+1}. ${a}**\nModel answer (from the document): ${b}`).join("\n\n"):bul([])}
+ else if(kind=="Study notes")md="## Key terms\n"+D(10)+"\n\n## Important points\n"+bul(points(t,n))+"\n\n## Keywords\n"+keywords(t,15).join(", ");
+ else if(kind=="Revision sheet")md="## Keywords\n"+keywords(t,12).join(", ")+"\n\n## One-line recap\n"+bul(points(t,4))+"\n\n## Definitions\n"+D(6);
+ else if(kind=="Report")md="## Summary\n"+bul(points(t,6))+"\n\n## Important points\n"+bul(points(t,n))+"\n\n## Key definitions\n"+D(8)+"\n\n## Keywords\n"+keywords(t,15).join(", ");
+ else return null;R.md=md;return R}
+function md(s){const L=esc(s).split("\n");let h="",ul=false;const inl=x=>x.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");for(const l of L){if(/^- /.test(l)){if(!ul){h+="<ul>";ul=true}h+="<li>"+inl(l.slice(2))+"</li>";continue}if(ul){h+="</ul>";ul=false}const m=/^(#{1,4}) (.*)/.exec(l);if(m)h+=`<h${m[1].length+2}>${inl(m[2])}</h${m[1].length+2}>`;else if(l.trim())h+="<p>"+inl(l)+"</p>"}return h+(ul?"</ul>":"")}
+const plain=s=>s.replace(/[#*]/g,"");
+
+/* ---------- retrieval (BM25) ---------- */
+function chunk(pages,size=120,over=30){const o=[];pages.forEach((t,i)=>{const w=t.replace(/\s+/g," ").split(" ").filter(Boolean);for(let s=0;s<w.length;s+=size-over){o.push({page:i+1,text:w.slice(s,s+size).join(" ")});if(s+size>=w.length)break}});return o}
+function retrieve(q,ids,k){const cs=[];S.docs.filter(d=>ids.includes(d.id)).forEach(d=>d.chunks.forEach(c=>cs.push({doc:d.name,page:c.page,text:c.text})));if(!cs.length)return[];
+ const tf=cs.map(c=>{const m={};toks(c.text).forEach(w=>m[w]=(m[w]||0)+1);return m}),len=tf.map(m=>Object.values(m).reduce((a,b)=>a+b,0)),avg=len.reduce((a,b)=>a+b,0)/cs.length||1,df={};tf.forEach(m=>Object.keys(m).forEach(w=>df[w]=(df[w]||0)+1));
+ const qs=[...new Set(toks(q))],N=cs.length;return cs.map((c,i)=>{let s=0;for(const w of qs){const f=tf[i][w];if(!f)continue;s+=Math.log(1+(N-df[w]+.5)/(df[w]+.5))*f*2.5/(f+1.5*(.25+.75*len[i]/avg))}return{...c,score:s}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,k)}
+function bestSentence(q,text){const qs=new Set(toks(q));let best=text.slice(0,250),bs=0;for(const s of splitS(text)){const w=toks(s),o=w.filter(x=>qs.has(x)).length,sc=o/Math.sqrt(w.length+1);if(sc>bs){bs=sc;best=s}}return{s:best,v:bs}}
+function hl(text,q){const qs=[...new Set(toks(q))];let h=esc(text);if(!qs.length)return h;return h.replace(new RegExp("\\b("+qs.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")\\b","gi"),"<mark>$1</mark>")}
+
+/* ---------- state helpers ---------- */
+const ready=()=>S.docs.filter(d=>!d.del&&d.status==="ready");
+const scopeIds=()=>ready().filter(d=>!T.off.has(d.id)).map(d=>d.id);
+function newConv(){const c={id:S.nextId++,title:"New conversation",msgs:[],del:0,updated:Date.now()};S.convs.push(c);S.cur=c.id;save();return c}
+function conv(){let c=S.convs.find(c=>c.id===S.cur&&!c.del);return c||newConv()}
+function docText(ids){return S.docs.filter(d=>ids.includes(d.id)).flatMap(d=>d.pages)}
+
+/* ---------- chat ---------- */
+function ask(text){const c=conv();c.msgs.push({role:"user",text});if(c.msgs.length==1)c.title=text.slice(0,40);c.msgs.push({role:"assistant",pending:true});c.updated=Date.now();render();
+ setTimeout(()=>{const m=c.msgs[c.msgs.length-1];Object.assign(m,answer(text,c),{pending:false});save();render()},60)}
+function answer(q,c){const ids=scopeIds(),low=q.toLowerCase();
+ if(!ids.length)return{text:"Please upload a PDF first (sidebar → Upload PDF), then I can answer questions about it.",html:"<p>Please upload a PDF first (sidebar → <b>Upload PDF</b>), then I can answer questions about it.</p>"};
+ const pages=docText(ids),all=pages.join("\n"),mk=t=>({text:t,html:md(t)});
+ if(/summar|overview/.test(low))return mk("**Summary** (key sentences taken from your documents):\n"+bul(points(all,6)));
+ if(/important points|key points/.test(low))return mk("**Important points:**\n"+bul(points(all,8)));
+ if(/definition/.test(low)){const d=definitions(all,10);return mk("**Key definitions found:**\n"+(d.length?bul(d.map(([a,b])=>`**${a}**: ${b}`)):"No clear definitions were found."))}
+ const users=c.msgs.filter(m=>m.role=="user"),query=q.split(/\s+/).length<=4&&users.length>1?users[users.length-2].text+" "+q:q;
+ const hits=retrieve(query,ids,S.settings.topk);
+ if(!hits.length)return{text:"I couldn’t find that in the selected documents. Try different keywords.",html:"<p>I couldn’t find that in the selected documents. Try different keywords.</p>",hits:[]};
+ const b=bestSentence(query,hits[0].text),qset=new Set(toks(query));
+ const follow=keywords(hits.map(h=>h.text).join(" "),12).filter(k=>!qset.has(k)).slice(0,3).map(k=>"What is "+k+"?");
+ return{text:b.s,html:`<div>${hl(b.s,query)}</div><div class="muted" style="margin-top:6px">${esc(hits[0].doc)} · page ${hits[0].page}</div>`,hits,follow,query}}
+function chatView(){const c=conv(),rd=ready();
+ const scope=rd.length?`<div class="chips" style="margin-bottom:8px"><span class="muted">Ask across:</span>${rd.map(d=>`<label class="chip"><input type="checkbox" data-a="scope" data-id="${d.id}" ${T.off.has(d.id)?"":"checked"}>${esc(d.name)}</label>`).join("")}</div>`:"";
+ const msgs=c.msgs.length?c.msgs.map((m,i)=>{if(m.role=="user")return`<div class="m u"><div class="bub">${esc(m.text)}</div></div>`;
+  if(m.pending)return`<div class="m a"><div class="bub"><span class="dots"><span></span><span></span><span></span></span></div></div>`;
+  const last=i==c.msgs.length-1;
+  return`<div class="m a"><div class="bub">${m.html}${m.hits&&m.hits.length&&S.settings.showsrc?`<details><summary class="muted">Sources</summary>${m.hits.map((h,j)=>`<div class="src"><b>${esc(h.doc)} · page ${h.page}</b><br>${hl(h.text,m.query||"")}</div>`).join("")}</details>`:""}
+  <div class="acts"><button class="btn" data-a="copy" data-i="${i}">${ic("copy")}Copy</button><button class="btn ${m.fb=="up"?"on":""}" data-a="fb" data-i="${i}" data-v="up">${ic("up")}</button><button class="btn ${m.fb=="down"?"on":""}" data-a="fb" data-i="${i}" data-v="down"><span class="dn">${ic("up")}</span></button></div>
+  ${last&&m.follow&&m.follow.length?`<div class="chips" style="margin-top:8px">${m.follow.map(f=>`<span class="chip" data-a="follow" data-q="${esc(f)}">${esc(f)}</span>`).join("")}</div>`:""}</div></div>`}).join(""):
+  `<div class="card muted">Ask a question about your PDFs, or try “Summarise the document”. ${rd.length?"":"You haven’t uploaded a PDF yet: open <b>Upload PDF</b> in the sidebar."}</div>`;
+ return`<div class="wrap" style="display:flex;flex-direction:column;height:100%"><div class="row"><div class="grow">${scope}</div><button class="btn" data-a="clearchat">Clear conversation</button></div><div id="msgs">${msgs}</div><div class="inp"><input type="text" id="ci" placeholder="Ask about your documents…" autocomplete="off"><button class="btn p" data-a="send">${ic("send")}Send</button></div></div>`}
+
+/* ---------- documents ---------- */
+async function processFiles(files){for(const f of files){const d={id:S.nextId++,name:f.name,pages:[],chunks:[],folder:"",fav:0,saved:0,del:0,created:Date.now(),opened:Date.now(),status:"processing"};S.docs.push(d);render();
+ try{const ab=await f.arrayBuffer();BL[d.id]=new Blob([ab],{type:"application/pdf"});DB.set("pdf"+d.id,BL[d.id]);const pdf=await pdfjsLib.getDocument({data:new Uint8Array(ab.slice(0))}).promise;
+  for(let p=1;p<=pdf.numPages;p++){const c=await(await pdf.getPage(p)).getTextContent();let out="",y=null;for(const it of c.items){const yy=it.transform[5];out+=(y!==null&&Math.abs(yy-y)>2?"\n":(out&&!out.endsWith("\n")?" ":""))+it.str;y=yy}d.pages.push(out.replace(/[ \t]+/g," ").replace(/ ?\n ?/g,"\n").trim())}
+  if(!d.pages.some(t=>t.trim()))throw new Error("no selectable text (scanned PDF? OCR is not supported yet)");d.chunks=chunk(d.pages);d.status="ready"}catch(e){d.status="failed: "+e.message}
+ save();render()}}
+async function preview(id){const box=$("#pv"+id);if(!box)return;if(box.innerHTML){box.innerHTML="";return}box.textContent="Loading…";const d=S.docs.find(x=>x.id==id);d.opened=Date.now();save();
+ try{const blob=BL[id]||await DB.get("pdf"+id);if(!blob){box.textContent="The original file is not available.";return}const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;box.innerHTML="";const max=Math.min(pdf.numPages,10);
+  for(let p=1;p<=max;p++){const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1.2}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;box.appendChild(cv);await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
+  if(pdf.numPages>max)box.insertAdjacentHTML("beforeend",`<p class="muted">Showing the first ${max} of ${pdf.numPages} pages.</p>`)}catch(e){box.textContent="Preview failed: "+e.message}}
+function docCard(d,q){const snip=q?(()=>{for(let i=0;i<d.pages.length;i++){const j=d.pages[i].toLowerCase().indexOf(q.toLowerCase());if(j>=0)return`<div class="src">Page ${i+1}: …${esc(d.pages[i].slice(Math.max(0,j-60),j+100).replace(/\n/g," "))}…</div>`}return""})():"";
+ return`<div class="card"><div class="row"><b class="grow">${d.fav?"⭐ ":""}📄 ${esc(d.name)}</b><span class="muted">${d.pages.length} pages · <span class="${d.status.startsWith("failed")?"bad":d.status=="ready"?"ok":""}">${esc(d.status)}</span>${d.folder?" · 📁 "+esc(d.folder):""}</span></div>${snip}
+ <div class="row"><button class="btn" data-a="pv" data-id="${d.id}">Preview</button><button class="btn" data-a="favdoc" data-id="${d.id}">${ic("star")}${d.fav?"Unfavourite":"Favourite"}</button><button class="btn" data-a="savedoc" data-id="${d.id}">${ic("bookmark")}${d.saved?"Unsave":"Save"}</button><button class="btn" data-a="dldoc" data-id="${d.id}">${ic("dl")}Download</button><button class="btn" data-a="deldoc" data-id="${d.id}">${ic("trash")}Delete</button></div>
+ <div class="row"><input type="text" id="rn${d.id}" value="${esc(d.name)}"><button class="btn" data-a="rndoc" data-id="${d.id}">Rename</button><input type="text" id="fo${d.id}" value="${esc(d.folder)}" placeholder="Folder"><button class="btn" data-a="mvdoc" data-id="${d.id}">Move</button></div><div id="pv${d.id}"></div></div>`}
+const docs=(rows,q)=>rows.length?rows.map(d=>docCard(d,q)).join(""):`<div class="card muted">Nothing here yet.</div>`;
+function docsView(){return`<div class="wrap"><input type="text" id="dq" style="width:100%;margin-bottom:10px" placeholder="Search by name or document content"><div id="dl">${docs(S.docs.filter(d=>!d.del).sort((a,b)=>b.created-a.created))}</div></div>`}
+function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
+
+/* ---------- views ---------- */
+const NAV=[["new","New Conversation","plus"],["conversations","Conversations","conv"],["history","Chat History","clock"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["saved","Saved Documents","bookmark"],["created","Created Documents","edit"],["recent","Recent Files","recent"],["favourites","Favourites","star"],["folders","Folders and Collections","folder"],["tools","Study and AI Tools","book"],["trash","Trash","trash"],["settings","Settings","set"],["help","Help and Support","help"]];
+const convRows=q=>{q=(q||"").toLowerCase();const r=S.convs.filter(c=>!c.del&&(c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||"").toLowerCase().includes(q)))).sort((a,b)=>b.updated-a.updated);
+ return r.length?r.map(c=>`<div class="card"><div class="row"><b class="grow">${esc(c.title)}</b><span class="muted">${stamp(c.updated)} · ${c.msgs.length} messages</span></div><div class="row"><button class="btn p" data-a="openconv" data-id="${c.id}">Open</button><button class="btn" data-a="delconv" data-id="${c.id}">${ic("trash")}Delete</button><input type="text" id="cn${c.id}" value="${esc(c.title)}"><button class="btn" data-a="rnconv" data-id="${c.id}">Rename</button></div></div>`).join(""):`<div class="card muted">No conversations found.</div>`};
+const histRows=q=>{q=(q||"").toLowerCase();const r=[];S.convs.filter(c=>!c.del).forEach(c=>c.msgs.forEach(m=>{if(m.text&&m.text.toLowerCase().includes(q))r.push({c,m})}));
+ return r.slice(-40).reverse().map(({c,m})=>`<div class="card"><div class="muted">${esc(c.title)} · ${m.role}</div><div>${esc((m.text||"").slice(0,300))}</div><button class="btn" data-a="openconv" data-id="${c.id}" style="margin-top:6px">Open conversation</button></div>`).join("")||`<div class="card muted">No messages found.</div>`};
+function createdCards(rows){return rows.length?rows.map(r=>`<div class="card"><div class="row"><b class="grow">${r.fav?"⭐ ":""}${esc(r.title)}</b><span class="muted">${stamp(r.ts)}</span></div><details><summary class="muted">View</summary>${md(r.md)}</details><div class="row"><button class="btn" data-a="dlc" data-id="${r.id}" data-f="md">${ic("dl")}.md</button><button class="btn" data-a="dlc" data-id="${r.id}" data-f="txt">${ic("dl")}.txt</button><button class="btn" data-a="favc" data-id="${r.id}">${ic("star")}Favourite</button><button class="btn" data-a="delc" data-id="${r.id}">${ic("trash")}Delete</button></div></div>`).join(""):`<div class="card muted">Nothing here yet.</div>`}
+function toolsView(){const rd=ready();if(!rd.length)return`<div class="wrap"><div class="card">Upload a PDF first (sidebar → Upload PDF).</div></div>`;const g=T.gen;let out="";
+ if(g){out=`<h3>${esc(g.title)}</h3>`;
+  if(g.kind=="Quiz"&&g.mcqs&&g.mcqs.length){out+=g.mcqs.map((m,i)=>`<div class="card"><b>Q${i+1}. ${esc(m.q)}</b>${m.options.map((o,j)=>{const sel=g.picks&&g.picks[i]===j,right=g.picks&&j===m.answer;return`<div class="${g.picks?(right?"ok":sel?"bad":""):""}"><label><input type="radio" name="qz${i}" value="${j}" ${sel?"checked":""}> ${esc(o)}</label></div>`}).join("")}</div>`).join("")+`<button class="btn p" data-a="quizcheck">Check answers</button>`+(g.picks?`<h4>Score: ${g.mcqs.filter((m,i)=>g.picks[i]===m.answer).length} / ${g.mcqs.length}</h4>`:"")}
+  else if(g.kind=="Flashcards"&&g.cards&&g.cards.length)out+=g.cards.map(([a,b],i)=>`<details class="card"><summary>Card ${i+1}: ${esc(a)}</summary><p>${esc(b)}</p></details>`).join("");
+  else out+=`<div class="card">${md(g.md)}</div>`;
+  out+=`<div class="row"><button class="btn" data-a="dlg" data-f="md">${ic("dl")}Download .md</button><button class="btn" data-a="dlg" data-f="txt">${ic("dl")}Download .txt</button><button class="btn p" data-a="savegen">${ic("edit")}Save to Created Documents</button></div>`}
+ return`<div class="wrap"><div class="card"><div class="muted">Documents</div><div class="chips">${rd.map((d,i)=>`<label class="chip"><input type="checkbox" class="td" value="${d.id}" ${i==0?"checked":""}>${esc(d.name)}</label>`).join("")}</div>
+ <div class="row"><select id="tk">${KINDS.map(k=>`<option>${k}</option>`).join("")}</select><input type="number" id="tn" value="8" min="3" max="20" style="width:80px"><input type="text" id="tt" class="grow" placeholder="Topic (only for Topic explanation)"><button class="btn p" data-a="gen">Generate</button></div>
+ <div class="muted">Built from your document’s own sentences. Review before relying on it.</div></div>${out}</div>`}
+function settingsView(){const s=S.settings,b=(k,v,l)=>`<button class="btn ${String(s[k])==String(v)?"on":""}" data-a="set" data-k="${k}" data-v="${v}">${l}</button>`;
+ return`<div class="wrap"><div class="card"><h4>Appearance</h4><div class="row">Theme ${b("theme","light","Light")}${b("theme","dark","Dark")}</div><div class="row">Font size ${b("font","S","Small")}${b("font","M","Medium")}${b("font","L","Large")}</div></div>
+ <div class="card"><h4>Chat preferences</h4><div class="row">Passages retrieved ${[2,3,5,8].map(n=>b("topk",n,n)).join("")}</div><div class="row">Show sources under answers ${b("showsrc",true,"On")}${b("showsrc",false,"Off")}</div></div>
+ <div class="card"><h4>Document and data management</h4><div class="row"><button class="btn" data-a="clearall">${T.confirm?"Click again to confirm":"Clear all chat history"}</button><button class="btn" data-a="emptytrash">Empty trash</button></div></div>
+ <div class="card"><h4>Account / profile</h4><p class="muted">Coming soon: sign-in and profiles are not implemented. Your data stays in this browser.</p></div></div>`}
+function trashView(){const d=S.docs.filter(x=>x.del),c=S.created.filter(x=>x.del),v=S.convs.filter(x=>x.del);if(!d.length&&!c.length&&!v.length)return`<div class="wrap"><div class="card muted">Trash is empty.</div></div>`;
+ const row=(t,k,id,n)=>`<div class="card row"><span class="grow">${t}: ${esc(n)}</span><button class="btn" data-a="restore" data-k="${k}" data-id="${id}">Restore</button><button class="btn" data-a="purge" data-k="${k}" data-id="${id}">Delete forever</button></div>`;
+ return`<div class="wrap">${d.map(x=>row("Document","docs",x.id,x.name)).join("")}${c.map(x=>row("Created","created",x.id,x.title)).join("")}${v.map(x=>row("Conversation","convs",x.id,x.title)).join("")}<button class="btn p" data-a="emptytrash">Empty trash</button></div>`}
+function foldersView(){const fs={};S.docs.filter(d=>!d.del&&d.folder).forEach(d=>fs[d.folder]=(fs[d.folder]||0)+1);
+ const list=Object.keys(fs).length?`<div class="chips" style="margin-bottom:10px">${Object.keys(fs).sort().map(f=>`<span class="chip ${T.folder==f?"on":""}" data-a="openfolder" data-f="${esc(f)}">📁 ${esc(f)} (${fs[f]})</span>`).join("")}</div>`:`<div class="card muted">No folders yet. Type a name in the Folder box on any document and press Move.</div>`;
+ return`<div class="wrap">${list}${T.folder?docs(S.docs.filter(d=>!d.del&&d.folder==T.folder)):""}</div>`}
+const VIEWS={chat:["Chat",chatView],conversations:["Conversations",()=>`<div class="wrap"><input type="text" id="cq" style="width:100%;margin-bottom:10px" placeholder="Search conversations"><div id="cl">${convRows("")}</div></div>`],
+ history:["Chat History",()=>`<div class="wrap"><input type="text" id="hq" style="width:100%;margin-bottom:10px" placeholder="Search all messages"><div id="hl">${histRows("")}</div></div>`],
+ upload:["Upload PDF",()=>`<div class="wrap"><div class="card"><p>Choose one or more PDF files. Text is extracted in your browser; nothing is uploaded to any server.</p><input type="file" id="fu" accept="application/pdf" multiple> <button class="btn p" data-a="process">Process documents</button></div>${S.docs.filter(d=>d.status=="processing"||d.status.startsWith("failed")).map(d=>`<div class="card">${esc(d.name)}: <span class="${d.status.startsWith("failed")?"bad":""}">${esc(d.status)}</span></div>`).join("")}</div>`],
+ documents:["My Documents",docsView],saved:["Saved Documents",()=>`<div class="wrap">${docs(S.docs.filter(d=>!d.del&&d.saved))}</div>`],
+ created:["Created Documents",()=>`<div class="wrap">${createdCards(S.created.filter(x=>!x.del).sort((a,b)=>b.ts-a.ts))}</div>`],
+ recent:["Recent Files",()=>`<div class="wrap">${docs(S.docs.filter(d=>!d.del).sort((a,b)=>b.opened-a.opened).slice(0,10))}</div>`],
+ favourites:["Favourites",()=>`<div class="wrap">${docs(S.docs.filter(d=>!d.del&&d.fav))}<h4>Favourite created documents</h4>${createdCards(S.created.filter(x=>!x.del&&x.fav))}</div>`],
+ folders:["Folders and Collections",foldersView],tools:["Study and AI Tools",toolsView],trash:["Trash",trashView],settings:["Settings",settingsView],
+ help:["Help and Support",()=>`<div class="wrap"><div class="card"><h4>Quick start</h4><p>Upload PDF → process → New Conversation → ask a question.</p><h4>How answers are made</h4><p>Your PDF text is split into overlapping chunks, the most relevant chunks are found with BM25 ranking, and the best matching sentence is returned with the document name and page number. Nothing is generated freely, so nothing is invented.</p><h4>Study tools</h4><p>Summaries, notes, MCQs, flashcards, quizzes, question banks and revision sheets are built from sentences in your document using rules. They are drafts to review.</p><h4>Known limits</h4><p>Scanned PDFs need OCR (not supported yet). Downloads work in the downloaded copy of this site, not inside the hosted preview.</p><h4>Coming soon</h4><p>OCR, sign-in and profiles, Word/PDF export, generative answers.</p></div></div>`]};
+
+/* ---------- render ---------- */
+function render(){const draft=$("#ci")?$("#ci").value:"";document.documentElement.dataset.theme=S.settings.theme;document.documentElement.style.fontSize={S:"14px",M:"16px",L:"18px"}[S.settings.font];
+ $("#app").classList.toggle("closed",!T.open);const v=VIEWS[T.page]||VIEWS.chat;$("#ttl").textContent=v[0];$("#view").className="view"+(T.page=="chat"?" chatv":"");$("#view").innerHTML=v[1]();
+ $("#nav").innerHTML=NAV.map(([k,l,i])=>`<button data-a="nav" data-k="${k}" class="${T.page==k||(k=="new"&&0)?"on":""}">${ic(i)}${l}</button>`).join("");
+ if(T.page=="chat"){const ci=$("#ci");if(ci){ci.value=draft;}const m=$("#msgs");if(m)m.scrollTop=m.scrollHeight}}
+function go(p){T.page=p;if(innerWidth<=768)T.open=false;render()}
+function gsearch(q){const box=$("#gsr");if(!q.trim()){box.innerHTML="";return}q=q.toLowerCase();
+ const c=S.convs.filter(c=>!c.del&&(c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||"").toLowerCase().includes(q)))).slice(0,5),d=S.docs.filter(d=>!d.del&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q)))).slice(0,5);
+ box.innerHTML=(c.length||d.length)?`<div class="nav" style="padding:0">${c.map(x=>`<button data-a="openconv" data-id="${x.id}">${ic("conv")}${esc(x.title.slice(0,28))}</button>`).join("")}${d.map(x=>`<button data-a="gdoc" data-q="${esc(x.name)}">${ic("file")}${esc(x.name.slice(0,28))}</button>`).join("")}</div>`:`<div class="muted" style="padding:6px 12px">No matches.</div>`}
+
+/* ---------- events ---------- */
+const byId=(a,id)=>a.find(x=>x.id==id);
+document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]");if(!el)return;const a=el.dataset.a,id=el.dataset.id;
+ switch(a){
+ case"nav":if(el.dataset.k=="new"){newConv();go("chat")}else go(el.dataset.k);break;
+ case"send":{const i=$("#ci"),t=i.value.trim();if(t){i.value="";ask(t)}break}
+ case"follow":ask(el.dataset.q);break;
+ case"scope":{const n=+id;T.off.has(n)?T.off.delete(n):T.off.add(n);break}
+ case"clearchat":{const c=conv();c.msgs=[];c.title="New conversation";save();render();break}
+ case"copy":{const m=conv().msgs[+el.dataset.i],t=plain(m.text||"");try{await navigator.clipboard.writeText(t);toast("Copied")}catch(_){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();toast(ok?"Copied":"Copy was blocked here; select the text manually")}break}
+ case"fb":{const m=conv().msgs[+el.dataset.i];m.fb=m.fb==el.dataset.v?null:el.dataset.v;save();render();break}
+ case"openconv":S.cur=+id;$("#gs").value="";$("#gsr").innerHTML="";go("chat");break;
+ case"delconv":byId(S.convs,id).del=1;save();render();break;
+ case"rnconv":{byId(S.convs,id).title=$("#cn"+id).value||"Untitled";save();render();break}
+ case"process":{const f=$("#fu").files;if(!f.length){toast("Choose at least one PDF first");break}const fl=[...f];$("#fu").value="";await processFiles(fl);toast("Done. See My Documents");break}
+ case"pv":preview(+id);break;
+ case"favdoc":{const d=byId(S.docs,id);d.fav=d.fav?0:1;save();render();break}
+ case"savedoc":{const d=byId(S.docs,id);d.saved=d.saved?0:1;save();render();break}
+ case"deldoc":byId(S.docs,id).del=1;save();render();break;
+ case"rndoc":{byId(S.docs,id).name=$("#rn"+id).value||"Untitled.pdf";save();render();break}
+ case"mvdoc":{byId(S.docs,id).folder=$("#fo"+id).value.trim();save();render();break}
+ case"dldoc":{const d=byId(S.docs,id),b=BL[id]||await DB.get("pdf"+id);b?dl(d.name,b):toast("Original file not available");break}
+ case"gdoc":T.page="documents";$("#gs").value="";$("#gsr").innerHTML="";render();$("#dq").value=el.dataset.q;filterDocs(el.dataset.q);break;
+ case"openfolder":T.folder=el.dataset.f;render();break;
+ case"gen":{const ids=[...document.querySelectorAll(".td:checked")].map(x=>+x.value),kind=$("#tk").value,n=+$("#tn").value||8;if(!ids.length){toast("Select a document");break}
+  const names=S.docs.filter(d=>ids.includes(d.id)).map(d=>d.name).join(", ").slice(0,60);
+  if(kind=="Topic explanation"){const t=$("#tt").value.trim();if(!t){toast("Enter a topic");break}const h=retrieve(t,ids,4);T.gen={kind,title:"Topic explanation – "+t,md:h.length?"Assembled from the most relevant passages of your documents.\n"+bul(points(h.map(x=>x.text).join(" "),5))+"\n\n**Sources:** "+h.map(x=>`${x.doc} p.${x.page}`).join(", "):"No relevant passages found for this topic."}}
+  else{const g=generate(kind,docText(ids),n);if(!g){toast("No usable text found");break}g.title=kind+" – "+names;T.gen=g}render();break}
+ case"quizcheck":{const g=T.gen;g.picks=g.mcqs.map((m,i)=>{const r=document.querySelector(`input[name=qz${i}]:checked`);return r?+r.value:-1});render();break}
+ case"dlg":dl(T.gen.title+"."+el.dataset.f,el.dataset.f=="md"?T.gen.md:plain(T.gen.md));break;
+ case"savegen":S.created.push({id:S.nextId++,kind:T.gen.kind,title:T.gen.title,md:T.gen.md,fav:0,del:0,ts:Date.now()});save();toast("Saved to Created Documents");break;
+ case"dlc":{const r=byId(S.created,id);dl(r.title+"."+el.dataset.f,el.dataset.f=="md"?r.md:plain(r.md));break}
+ case"favc":{const r=byId(S.created,id);r.fav=r.fav?0:1;save();render();break}
+ case"delc":byId(S.created,id).del=1;save();render();break;
+ case"restore":byId(S[el.dataset.k],id).del=0;save();render();break;
+ case"purge":{const k=el.dataset.k;S[k]=S[k].filter(x=>x.id!=id);if(k=="docs"){DB.del("pdf"+id);delete BL[id]}save();render();break}
+ case"emptytrash":S.docs.filter(d=>d.del).forEach(d=>{DB.del("pdf"+d.id);delete BL[d.id]});["docs","created","convs"].forEach(k=>S[k]=S[k].filter(x=>!x.del));save();render();toast("Trash emptied");break;
+ case"clearall":if(!T.confirm){T.confirm=true;render();break}S.convs=[];S.cur=null;T.confirm=false;save();render();toast("Chat history cleared");break;
+ case"set":{const k=el.dataset.k,v=el.dataset.v;S.settings[k]=(k=="topk")?+v:(k=="showsrc")?v=="true":v;save();render();break}}});
+document.addEventListener("change",e=>{if(e.target.dataset.a=="scope"){const n=+e.target.dataset.id;e.target.checked?T.off.delete(n):T.off.add(n)}});
+document.addEventListener("keydown",e=>{if(e.target.id=="ci"&&e.key=="Enter"&&!e.shiftKey){e.preventDefault();const t=e.target.value.trim();if(t){e.target.value="";ask(t)}}});
+document.addEventListener("input",e=>{const i=e.target.id;if(i=="gs")gsearch(e.target.value);else if(i=="dq")filterDocs(e.target.value);else if(i=="cq")$("#cl").innerHTML=convRows(e.target.value);else if(i=="hq")$("#hl").innerHTML=histRows(e.target.value)});
+$("#burger").onclick=()=>{T.open=!T.open;$("#app").classList.toggle("closed",!T.open)};
+$("#scrim").onclick=()=>{T.open=false;$("#app").classList.add("closed")};
+(async()=>{try{const s=await DB.get("state");if(s){S=Object.assign(S,s);S.settings=Object.assign({theme:"light",font:"M",topk:3,showsrc:true},s.settings||{})}}catch(e){}
+ for(const d of S.docs)if(d.status=="processing")d.status="failed: interrupted";render()})();
+</script>
+</body>
+</html>
