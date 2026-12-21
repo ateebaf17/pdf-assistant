@@ -59,4 +59,4 @@ py -m pytest backend -q
 3. Check the returned passage text and page number.
 
 ## Hosting note
-GitHub Pages hosts static files only; it does not run this Python API. Deploy the backend to a Python-capable host before connecting it to the public website. Before production, restrict CORS to the exact frontend origin and replace in-memory storage with persistent, access-controlled storage.
+GitHub Pages hosts static files only; it does not run this Python API. Deploy the backend to a Python-capable host before connecting it to the public website. CORS is allowlisted by default for the published GitHub Pages origin and common local development origins. Set `CORS_ORIGINS` to a comma-separated list of exact origins when deploying elsewhere. Replace in-memory storage with persistent, access-controlled storage before production.
