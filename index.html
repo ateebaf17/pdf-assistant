@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Local PDF Assistant</title>
-<meta name="claude:search" content="A full PDF assistant web app with a sliding sidebar, ChatGPT-style chat, multiple PDF uploads and preview, summaries, key definitions, study notes, MCQs, flashcards, quizzes, question banks and revision sheets. Everything runs in the browser and is saved locally. Burgundy theme with light and dark modes.">
+<meta name="description" content="A browser-based PDF assistant with document search, chat, summaries and study tools. Your files stay in your browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
@@ -26,6 +26,12 @@ button,input,select{font:inherit;color:inherit}
 .nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer}
 .nav button:hover{background:var(--soft)}
 .nav button.on{background:var(--accent);color:var(--accent-t)}
+.nav-group{margin:4px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.nav-group summary{list-style:none;padding:8px 12px;color:var(--muted);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.nav-group summary::-webkit-details-marker{display:none}
+.nav-group summary:after{content:"＋";float:right}
+.nav-group[open] summary:after{content:"−"}
+.nav-group button{font-size:.92rem}
 .ic{width:19px;height:19px;flex:none}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
@@ -104,7 +110,7 @@ const DB={open(){return _db||(_db=new Promise(res=>{try{const r=indexedDB.open("
  async get(k){const d=await this.open();if(!d)return MEM[k];return new Promise(res=>{try{const r=d.transaction("kv").objectStore("kv").get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(MEM[k])}catch(e){res(MEM[k])}})},
  async set(k,v){MEM[k]=v;const d=await this.open();if(!d)return;return new Promise(res=>{try{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=res;t.onerror=res}catch(e){res()}})},
  async del(k){delete MEM[k];const d=await this.open();if(!d)return;try{d.transaction("kv","readwrite").objectStore("kv").delete(k)}catch(e){}}};
-let S={docs:[],convs:[],created:[],settings:{theme:"light",font:"M",topk:3,showsrc:true},nextId:1,cur:null};
+let S={docs:[],convs:[],created:[],settings:{theme:"light",font:"M",topk:3,showsrc:true,backendUrl:""},nextId:1,cur:null};
 let T={page:"chat",gen:null,off:new Set(),folder:null,confirm:false,open:innerWidth>768};
 let st=null;function save(){clearTimeout(st);st=setTimeout(()=>DB.set("state",JSON.parse(JSON.stringify(S))),250)}
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
@@ -162,8 +168,17 @@ function conv(){let c=S.convs.find(c=>c.id===S.cur&&!c.del);return c||newConv()}
 function docText(ids){return S.docs.filter(d=>ids.includes(d.id)).flatMap(d=>d.pages)}
 
 /* ---------- chat ---------- */
-function ask(text){const c=conv();c.msgs.push({role:"user",text});if(c.msgs.length==1)c.title=text.slice(0,40);c.msgs.push({role:"assistant",pending:true});c.updated=Date.now();render();
- setTimeout(()=>{const m=c.msgs[c.msgs.length-1];Object.assign(m,answer(text,c),{pending:false});save();render()},60)}
+async function ask(text){const c=conv();c.msgs.push({role:"user",text});if(c.msgs.length==1)c.title=text.slice(0,40);c.msgs.push({role:"assistant",pending:true});c.updated=Date.now();render();
+ const pending=c.msgs[c.msgs.length-1];
+ try{const base=(S.settings.backendUrl||"").trim().replace(/\/+$/,""),ids=scopeIds(),remote=base&&S.docs.filter(d=>ids.includes(d.id)&&d.backendId);
+  if(remote.length){const users=c.msgs.filter(m=>m.role=="user"),query=text.split(/\s+/).length<=4&&users.length>1?users[users.length-2].text+" "+text:text;const allResults=[];
+   for(const d of remote){const response=await fetch(base+"/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({document_id:d.backendId,question:query,top_k:S.settings.topk})});if(!response.ok)throw new Error("Backend search failed (HTTP "+response.status+").");const data=await response.json();(data.results||[]).forEach(hit=>allResults.push({...hit,doc:d.name}))}
+   allResults.sort((a,b)=>b.relevance-a.relevance);
+   if(allResults.length){const hit=allResults[0],sentence=bestSentence(query,hit.text);Object.assign(pending,{text:sentence.s,html:`<div>${hl(sentence.s,query)}</div><div class="muted" style="margin-top:6px">Python TF-IDF retrieval · ${esc(hit.doc)} · page ${hit.page}</div>`,hits:allResults,query,backend:true})}
+   else Object.assign(pending,{text:"I couldn’t find matching text in the selected documents. Try different keywords.",html:"<p>I couldn’t find matching text in the selected documents. Try different keywords.</p>",hits:[],backend:true});
+  }else Object.assign(pending,answer(text,c));
+ }catch(err){Object.assign(pending,answer(text,c));pending.backendWarning="Python backend unavailable; answered using browser retrieval. "+err.message}
+ pending.pending=false;save();render()}
 function answer(q,c){const ids=scopeIds(),low=q.toLowerCase();
  if(!ids.length)return{text:"Please upload a PDF first (sidebar → Upload PDF), then I can answer questions about it.",html:"<p>Please upload a PDF first (sidebar → <b>Upload PDF</b>), then I can answer questions about it.</p>"};
  const pages=docText(ids),all=pages.join("\n"),mk=t=>({text:t,html:md(t)});
@@ -181,7 +196,7 @@ function chatView(){const c=conv(),rd=ready();
  const msgs=c.msgs.length?c.msgs.map((m,i)=>{if(m.role=="user")return`<div class="m u"><div class="bub">${esc(m.text)}</div></div>`;
   if(m.pending)return`<div class="m a"><div class="bub"><span class="dots"><span></span><span></span><span></span></span></div></div>`;
   const last=i==c.msgs.length-1;
-  return`<div class="m a"><div class="bub">${m.html}${m.hits&&m.hits.length&&S.settings.showsrc?`<details><summary class="muted">Sources</summary>${m.hits.map((h,j)=>`<div class="src"><b>${esc(h.doc)} · page ${h.page}</b><br>${hl(h.text,m.query||"")}</div>`).join("")}</details>`:""}
+  return`<div class="m a"><div class="bub">${m.backendWarning?`<div class="muted" style="margin-bottom:8px">⚠ ${esc(m.backendWarning)}</div>`:""}${m.html}${m.hits&&m.hits.length&&S.settings.showsrc?`<details><summary class="muted">Sources</summary>${m.hits.map((h,j)=>`<div class="src"><b>${esc(h.doc)} · page ${h.page}</b><br>${hl(h.text,m.query||"")}</div>`).join("")}</details>`:""}
   <div class="acts"><button class="btn" data-a="copy" data-i="${i}">${ic("copy")}Copy</button><button class="btn ${m.fb=="up"?"on":""}" data-a="fb" data-i="${i}" data-v="up">${ic("up")}</button><button class="btn ${m.fb=="down"?"on":""}" data-a="fb" data-i="${i}" data-v="down"><span class="dn">${ic("up")}</span></button></div>
   ${last&&m.follow&&m.follow.length?`<div class="chips" style="margin-top:8px">${m.follow.map(f=>`<span class="chip" data-a="follow" data-q="${esc(f)}">${esc(f)}</span>`).join("")}</div>`:""}</div></div>`}).join(""):
   `<div class="card muted">Ask a question about your PDFs, or try “Summarise the document”. ${rd.length?"":"You haven’t uploaded a PDF yet: open <b>Upload PDF</b> in the sidebar."}</div>`;
@@ -191,14 +206,16 @@ function chatView(){const c=conv(),rd=ready();
 async function processFiles(files){for(const f of files){const d={id:S.nextId++,name:f.name,pages:[],chunks:[],folder:"",fav:0,saved:0,del:0,created:Date.now(),opened:Date.now(),status:"processing"};S.docs.push(d);render();
  try{const ab=await f.arrayBuffer();BL[d.id]=new Blob([ab],{type:"application/pdf"});DB.set("pdf"+d.id,BL[d.id]);const pdf=await pdfjsLib.getDocument({data:new Uint8Array(ab.slice(0))}).promise;
   for(let p=1;p<=pdf.numPages;p++){const c=await(await pdf.getPage(p)).getTextContent();let out="",y=null;for(const it of c.items){const yy=it.transform[5];out+=(y!==null&&Math.abs(yy-y)>2?"\n":(out&&!out.endsWith("\n")?" ":""))+it.str;y=yy}d.pages.push(out.replace(/[ \t]+/g," ").replace(/ ?\n ?/g,"\n").trim())}
-  if(!d.pages.some(t=>t.trim()))throw new Error("no selectable text (scanned PDF? OCR is not supported yet)");d.chunks=chunk(d.pages);d.status="ready"}catch(e){d.status="failed: "+e.message}
+  if(!d.pages.some(t=>t.trim()))throw new Error("no selectable text (scanned PDF? OCR is not supported yet)");d.chunks=chunk(d.pages);d.status="ready";
+  const api=(S.settings.backendUrl||"").trim().replace(/\/+$/,"");if(api){try{const form=new FormData();form.append("file",new File([ab],f.name,{type:"application/pdf"}));const response=await fetch(api+"/documents",{method:"POST",body:form});if(!response.ok){let detail="HTTP "+response.status;try{detail=(await response.json()).detail||detail}catch(_){}throw new Error(detail)}const data=await response.json();d.backendId=data.document_id;d.backendStatus="connected"}catch(err){d.backendStatus="unavailable: "+err.message}}
+ }catch(e){d.status="failed: "+e.message}
  save();render()}}
 async function preview(id){const box=$("#pv"+id);if(!box)return;if(box.innerHTML){box.innerHTML="";return}box.textContent="Loading…";const d=S.docs.find(x=>x.id==id);d.opened=Date.now();save();
  try{const blob=BL[id]||await DB.get("pdf"+id);if(!blob){box.textContent="The original file is not available.";return}const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;box.innerHTML="";const max=Math.min(pdf.numPages,10);
   for(let p=1;p<=max;p++){const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1.2}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;box.appendChild(cv);await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
   if(pdf.numPages>max)box.insertAdjacentHTML("beforeend",`<p class="muted">Showing the first ${max} of ${pdf.numPages} pages.</p>`)}catch(e){box.textContent="Preview failed: "+e.message}}
 function docCard(d,q){const snip=q?(()=>{for(let i=0;i<d.pages.length;i++){const j=d.pages[i].toLowerCase().indexOf(q.toLowerCase());if(j>=0)return`<div class="src">Page ${i+1}: …${esc(d.pages[i].slice(Math.max(0,j-60),j+100).replace(/\n/g," "))}…</div>`}return""})():"";
- return`<div class="card"><div class="row"><b class="grow">${d.fav?"⭐ ":""}📄 ${esc(d.name)}</b><span class="muted">${d.pages.length} pages · <span class="${d.status.startsWith("failed")?"bad":d.status=="ready"?"ok":""}">${esc(d.status)}</span>${d.folder?" · 📁 "+esc(d.folder):""}</span></div>${snip}
+ return`<div class="card"><div class="row"><b class="grow">${d.fav?"⭐ ":""}📄 ${esc(d.name)}</b><span class="muted">${d.pages.length} pages · <span class="${d.status.startsWith("failed")?"bad":d.status=="ready"?"ok":""}">${esc(d.status)}</span>${d.folder?" · 📁 "+esc(d.folder):""}${d.backendStatus?" · Python API: "+esc(d.backendStatus):""}</span></div>${snip}
  <div class="row"><button class="btn" data-a="pv" data-id="${d.id}">Preview</button><button class="btn" data-a="favdoc" data-id="${d.id}">${ic("star")}${d.fav?"Unfavourite":"Favourite"}</button><button class="btn" data-a="savedoc" data-id="${d.id}">${ic("bookmark")}${d.saved?"Unsave":"Save"}</button><button class="btn" data-a="dldoc" data-id="${d.id}">${ic("dl")}Download</button><button class="btn" data-a="deldoc" data-id="${d.id}">${ic("trash")}Delete</button></div>
  <div class="row"><input type="text" id="rn${d.id}" value="${esc(d.name)}"><button class="btn" data-a="rndoc" data-id="${d.id}">Rename</button><input type="text" id="fo${d.id}" value="${esc(d.folder)}" placeholder="Folder"><button class="btn" data-a="mvdoc" data-id="${d.id}">Move</button></div><div id="pv${d.id}"></div></div>`}
 const docs=(rows,q)=>rows.length?rows.map(d=>docCard(d,q)).join(""):`<div class="card muted">Nothing here yet.</div>`;
@@ -206,7 +223,7 @@ function docsView(){return`<div class="wrap"><input type="text" id="dq" style="w
 function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
 
 /* ---------- views ---------- */
-const NAV=[["new","New Conversation","plus"],["conversations","Conversations","conv"],["history","Chat History","clock"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["saved","Saved Documents","bookmark"],["created","Created Documents","edit"],["recent","Recent Files","recent"],["favourites","Favourites","star"],["folders","Folders and Collections","folder"],["tools","Study and AI Tools","book"],["trash","Trash","trash"],["settings","Settings","set"],["help","Help and Support","help"]];
+const NAV_GROUPS=[["Chat",[["new","New Conversation","plus"],["conversations","Conversations","conv"],["history","Chat History","clock"]]],["Documents",[["upload","Upload PDF","upload"],["documents","My Documents","file"],["saved","Saved Documents","bookmark"],["created","Created Documents","edit"],["recent","Recent Files","recent"],["favourites","Favourites","star"],["folders","Folders and Collections","folder"],["trash","Trash","trash"]]],["Study Tools",[["tools","Study and AI Tools","book"]]],["Support",[["settings","Settings","set"],["help","Help and Support","help"]]]];
 const convRows=q=>{q=(q||"").toLowerCase();const r=S.convs.filter(c=>!c.del&&(c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||"").toLowerCase().includes(q)))).sort((a,b)=>b.updated-a.updated);
  return r.length?r.map(c=>`<div class="card"><div class="row"><b class="grow">${esc(c.title)}</b><span class="muted">${stamp(c.updated)} · ${c.msgs.length} messages</span></div><div class="row"><button class="btn p" data-a="openconv" data-id="${c.id}">Open</button><button class="btn" data-a="delconv" data-id="${c.id}">${ic("trash")}Delete</button><input type="text" id="cn${c.id}" value="${esc(c.title)}"><button class="btn" data-a="rnconv" data-id="${c.id}">Rename</button></div></div>`).join(""):`<div class="card muted">No conversations found.</div>`};
 const histRows=q=>{q=(q||"").toLowerCase();const r=[];S.convs.filter(c=>!c.del).forEach(c=>c.msgs.forEach(m=>{if(m.text&&m.text.toLowerCase().includes(q))r.push({c,m})}));
@@ -224,7 +241,7 @@ function toolsView(){const rd=ready();if(!rd.length)return`<div class="wrap"><di
 function settingsView(){const s=S.settings,b=(k,v,l)=>`<button class="btn ${String(s[k])==String(v)?"on":""}" data-a="set" data-k="${k}" data-v="${v}">${l}</button>`;
  return`<div class="wrap"><div class="card"><h4>Appearance</h4><div class="row">Theme ${b("theme","light","Light")}${b("theme","dark","Dark")}</div><div class="row">Font size ${b("font","S","Small")}${b("font","M","Medium")}${b("font","L","Large")}</div></div>
  <div class="card"><h4>Chat preferences</h4><div class="row">Passages retrieved ${[2,3,5,8].map(n=>b("topk",n,n)).join("")}</div><div class="row">Show sources under answers ${b("showsrc",true,"On")}${b("showsrc",false,"Off")}</div></div>
- <div class="card"><h4>Document and data management</h4><div class="row"><button class="btn" data-a="clearall">${T.confirm?"Click again to confirm":"Clear all chat history"}</button><button class="btn" data-a="emptytrash">Empty trash</button></div></div>
+ <div class="card"><h4>Python backend connection</h4><p class="muted">Optional: enter your deployed Python API address to check whether it is reachable. The current PDF chat still runs in your browser until backend integration is enabled.</p><div class="row"><input id="apiurl" class="grow" type="url" placeholder="https://your-api-host.example" value="${esc(s.backendUrl||"")}"><button class="btn p" data-a="testapi">Test connection</button></div><p id="apiresult" class="muted">Not tested in this session.</p></div>\n <div class="card"><h4>Document and data management</h4><div class="row"><button class="btn" data-a="clearall">${T.confirm?"Click again to confirm":"Clear all chat history"}</button><button class="btn" data-a="emptytrash">Empty trash</button></div></div>
  <div class="card"><h4>Account / profile</h4><p class="muted">Coming soon: sign-in and profiles are not implemented. Your data stays in this browser.</p></div></div>`}
 function trashView(){const d=S.docs.filter(x=>x.del),c=S.created.filter(x=>x.del),v=S.convs.filter(x=>x.del);if(!d.length&&!c.length&&!v.length)return`<div class="wrap"><div class="card muted">Trash is empty.</div></div>`;
  const row=(t,k,id,n)=>`<div class="card row"><span class="grow">${t}: ${esc(n)}</span><button class="btn" data-a="restore" data-k="${k}" data-id="${id}">Restore</button><button class="btn" data-a="purge" data-k="${k}" data-id="${id}">Delete forever</button></div>`;
@@ -240,12 +257,12 @@ const VIEWS={chat:["Chat",chatView],conversations:["Conversations",()=>`<div cla
  recent:["Recent Files",()=>`<div class="wrap">${docs(S.docs.filter(d=>!d.del).sort((a,b)=>b.opened-a.opened).slice(0,10))}</div>`],
  favourites:["Favourites",()=>`<div class="wrap">${docs(S.docs.filter(d=>!d.del&&d.fav))}<h4>Favourite created documents</h4>${createdCards(S.created.filter(x=>!x.del&&x.fav))}</div>`],
  folders:["Folders and Collections",foldersView],tools:["Study and AI Tools",toolsView],trash:["Trash",trashView],settings:["Settings",settingsView],
- help:["Help and Support",()=>`<div class="wrap"><div class="card"><h4>Quick start</h4><p>Upload PDF → process → New Conversation → ask a question.</p><h4>How answers are made</h4><p>Your PDF text is split into overlapping chunks, the most relevant chunks are found with BM25 ranking, and the best matching sentence is returned with the document name and page number. Nothing is generated freely, so nothing is invented.</p><h4>Study tools</h4><p>Summaries, notes, MCQs, flashcards, quizzes, question banks and revision sheets are built from sentences in your document using rules. They are drafts to review.</p><h4>Known limits</h4><p>Scanned PDFs need OCR (not supported yet). Downloads work in the downloaded copy of this site, not inside the hosted preview.</p><h4>Coming soon</h4><p>OCR, sign-in and profiles, Word/PDF export, generative answers.</p></div></div>`]};
+ help:["Help and Support",()=>`<div class="wrap"><div class="card"><h4>Quick start</h4><p>Upload PDF → process → New Conversation → ask a question.</p><h4>How answers are made</h4><p>Without a connected API, your PDF text is searched in the browser using BM25 ranking. If a Python API URL is configured in Settings, newly uploaded PDFs are also indexed by the backend using TF-IDF cosine similarity, and chat questions use that backend index when available. The response is still an extractive passage, not a generative AI answer.</p><h4>Study tools</h4><p>Summaries, notes, MCQs, flashcards, quizzes, question banks and revision sheets are built from sentences in your document using rules. They are drafts to review.</p><h4>Known limits</h4><p>Scanned PDFs need OCR (not supported yet). Downloads work in the downloaded copy of this site, not inside the hosted preview.</p><h4>Python backend status</h4><p>A separate FastAPI backend with TF-IDF retrieval is included in the repository. It must be deployed separately from GitHub Pages. Settings includes an optional health check for a deployed API; the current chat and PDF upload still use browser storage and browser-side retrieval.</p><h4>Coming soon</h4><p>OCR, sign-in and profiles, Word/PDF export, generative answers, and full connection between the website and Python API.</p></div></div>`]};
 
 /* ---------- render ---------- */
 function render(){const draft=$("#ci")?$("#ci").value:"";document.documentElement.dataset.theme=S.settings.theme;document.documentElement.style.fontSize={S:"14px",M:"16px",L:"18px"}[S.settings.font];
  $("#app").classList.toggle("closed",!T.open);const v=VIEWS[T.page]||VIEWS.chat;$("#ttl").textContent=v[0];$("#view").className="view"+(T.page=="chat"?" chatv":"");$("#view").innerHTML=v[1]();
- $("#nav").innerHTML=NAV.map(([k,l,i])=>`<button data-a="nav" data-k="${k}" class="${T.page==k||(k=="new"&&0)?"on":""}">${ic(i)}${l}</button>`).join("");
+ $("#nav").innerHTML=NAV_GROUPS.map(([group,items])=>`<details class="nav-group" ${items.some(([k])=>T.page==k||k=="new"&&T.page=="chat")?"open":""}><summary>${group}</summary>${items.map(([k,l,i])=>`<button data-a="nav" data-k="${k}" class="${T.page==k||(k=="new"&&T.page=="chat")?"on":""}">${ic(i)}${l}</button>`).join("")}</details>`).join("");
  if(T.page=="chat"){const ci=$("#ci");if(ci){ci.value=draft;}const m=$("#msgs");if(m)m.scrollTop=m.scrollHeight}}
 function go(p){T.page=p;if(innerWidth<=768)T.open=false;render()}
 function gsearch(q){const box=$("#gsr");if(!q.trim()){box.innerHTML="";return}q=q.toLowerCase();
@@ -290,13 +307,14 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"purge":{const k=el.dataset.k;S[k]=S[k].filter(x=>x.id!=id);if(k=="docs"){DB.del("pdf"+id);delete BL[id]}save();render();break}
  case"emptytrash":S.docs.filter(d=>d.del).forEach(d=>{DB.del("pdf"+d.id);delete BL[d.id]});["docs","created","convs"].forEach(k=>S[k]=S[k].filter(x=>!x.del));save();render();toast("Trash emptied");break;
  case"clearall":if(!T.confirm){T.confirm=true;render();break}S.convs=[];S.cur=null;T.confirm=false;save();render();toast("Chat history cleared");break;
+ case"testapi":{const base=(S.settings.backendUrl||"").trim().replace(/\/+$/,"");if(!base){toast("Enter your backend URL first");break}const out=$("#apiresult");if(out)out.textContent="Checking connection…";try{const response=await fetch(base+"/health",{method:"GET"});if(!response.ok)throw new Error("HTTP "+response.status);const data=await response.json();if(out)out.textContent="Connected — API status: "+data.status+" · Stored PDFs: "+data.stored_documents;toast("Backend connection successful")}catch(err){if(out)out.textContent="Could not connect: "+err.message+". Check the URL, hosting status and CORS settings.";toast("Backend connection failed")}break}
  case"set":{const k=el.dataset.k,v=el.dataset.v;S.settings[k]=(k=="topk")?+v:(k=="showsrc")?v=="true":v;save();render();break}}});
-document.addEventListener("change",e=>{if(e.target.dataset.a=="scope"){const n=+e.target.dataset.id;e.target.checked?T.off.delete(n):T.off.add(n)}});
+document.addEventListener("change",e=>{if(e.target.id=="apiurl"){S.settings.backendUrl=e.target.value.trim().replace(/\/+$/,"");save()}if(e.target.dataset.a=="scope"){const n=+e.target.dataset.id;e.target.checked?T.off.delete(n):T.off.add(n)}});
 document.addEventListener("keydown",e=>{if(e.target.id=="ci"&&e.key=="Enter"&&!e.shiftKey){e.preventDefault();const t=e.target.value.trim();if(t){e.target.value="";ask(t)}}});
 document.addEventListener("input",e=>{const i=e.target.id;if(i=="gs")gsearch(e.target.value);else if(i=="dq")filterDocs(e.target.value);else if(i=="cq")$("#cl").innerHTML=convRows(e.target.value);else if(i=="hq")$("#hl").innerHTML=histRows(e.target.value)});
 $("#burger").onclick=()=>{T.open=!T.open;$("#app").classList.toggle("closed",!T.open)};
 $("#scrim").onclick=()=>{T.open=false;$("#app").classList.add("closed")};
-(async()=>{try{const s=await DB.get("state");if(s){S=Object.assign(S,s);S.settings=Object.assign({theme:"light",font:"M",topk:3,showsrc:true},s.settings||{})}}catch(e){}
+(async()=>{try{const s=await DB.get("state");if(s){S=Object.assign(S,s);S.settings=Object.assign({theme:"light",font:"M",topk:3,showsrc:true,backendUrl:""},s.settings||{})}}catch(e){}
  for(const d of S.docs)if(d.status=="processing")d.status="failed: interrupted";render()})();
 </script>
 </body>
