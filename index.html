@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Local PDF Assistant</title>
-<meta name="claude:search" content="A full PDF assistant web app with a sliding sidebar, ChatGPT-style chat, multiple PDF uploads and preview, summaries, key definitions, study notes, MCQs, flashcards, quizzes, question banks and revision sheets. Everything runs in the browser and is saved locally. Burgundy theme with light and dark modes.">
+<meta name="description" content="A browser-based PDF assistant with document search, chat, summaries and study tools. Your files stay in your browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
@@ -25,7 +25,7 @@ button,input,select{font:inherit;color:inherit}
 .nav{flex:1;overflow:auto;padding:4px 8px 12px}
 .nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer}
 .nav button:hover{background:var(--soft)}
-.nav button.on{background:var(--accent);color:var(--accent-t)}
+.nav button.on{background:var(--accent);color:var(--accent-t)}\n.nav-group{margin:4px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}\n.nav-group summary{list-style:none;padding:8px 12px;color:var(--muted);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}\n.nav-group summary::-webkit-details-marker{display:none}\n.nav-group summary:after{content:"＋";float:right}\n.nav-group[open] summary:after{content:"−"}\n.nav-group button{font-size:.92rem}
 .ic{width:19px;height:19px;flex:none}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
@@ -206,7 +206,7 @@ function docsView(){return`<div class="wrap"><input type="text" id="dq" style="w
 function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
 
 /* ---------- views ---------- */
-const NAV=[["new","New Conversation","plus"],["conversations","Conversations","conv"],["history","Chat History","clock"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["saved","Saved Documents","bookmark"],["created","Created Documents","edit"],["recent","Recent Files","recent"],["favourites","Favourites","star"],["folders","Folders and Collections","folder"],["tools","Study and AI Tools","book"],["trash","Trash","trash"],["settings","Settings","set"],["help","Help and Support","help"]];
+const NAV_GROUPS=[["Chat",[["new","New Conversation","plus"],["conversations","Conversations","conv"],["history","Chat History","clock"]]],["Documents",[["upload","Upload PDF","upload"],["documents","My Documents","file"],["saved","Saved Documents","bookmark"],["created","Created Documents","edit"],["recent","Recent Files","recent"],["favourites","Favourites","star"],["folders","Folders and Collections","folder"],["trash","Trash","trash"]]],["Study Tools",[["tools","Study and AI Tools","book"]]],["Support",[["settings","Settings","set"],["help","Help and Support","help"]]]];
 const convRows=q=>{q=(q||"").toLowerCase();const r=S.convs.filter(c=>!c.del&&(c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||"").toLowerCase().includes(q)))).sort((a,b)=>b.updated-a.updated);
  return r.length?r.map(c=>`<div class="card"><div class="row"><b class="grow">${esc(c.title)}</b><span class="muted">${stamp(c.updated)} · ${c.msgs.length} messages</span></div><div class="row"><button class="btn p" data-a="openconv" data-id="${c.id}">Open</button><button class="btn" data-a="delconv" data-id="${c.id}">${ic("trash")}Delete</button><input type="text" id="cn${c.id}" value="${esc(c.title)}"><button class="btn" data-a="rnconv" data-id="${c.id}">Rename</button></div></div>`).join(""):`<div class="card muted">No conversations found.</div>`};
 const histRows=q=>{q=(q||"").toLowerCase();const r=[];S.convs.filter(c=>!c.del).forEach(c=>c.msgs.forEach(m=>{if(m.text&&m.text.toLowerCase().includes(q))r.push({c,m})}));
@@ -245,7 +245,7 @@ const VIEWS={chat:["Chat",chatView],conversations:["Conversations",()=>`<div cla
 /* ---------- render ---------- */
 function render(){const draft=$("#ci")?$("#ci").value:"";document.documentElement.dataset.theme=S.settings.theme;document.documentElement.style.fontSize={S:"14px",M:"16px",L:"18px"}[S.settings.font];
  $("#app").classList.toggle("closed",!T.open);const v=VIEWS[T.page]||VIEWS.chat;$("#ttl").textContent=v[0];$("#view").className="view"+(T.page=="chat"?" chatv":"");$("#view").innerHTML=v[1]();
- $("#nav").innerHTML=NAV.map(([k,l,i])=>`<button data-a="nav" data-k="${k}" class="${T.page==k||(k=="new"&&0)?"on":""}">${ic(i)}${l}</button>`).join("");
+ $("#nav").innerHTML=NAV_GROUPS.map(([group,items])=>`<details class="nav-group" ${items.some(([k])=>T.page==k||k=="new"&&T.page=="chat")?"open":""}><summary>${group}</summary>${items.map(([k,l,i])=>`<button data-a="nav" data-k="${k}" class="${T.page==k||(k=="new"&&T.page=="chat")?"on":""}">${ic(i)}${l}</button>`).join("")}</details>`).join("");
  if(T.page=="chat"){const ci=$("#ci");if(ci){ci.value=draft;}const m=$("#msgs");if(m)m.scrollTop=m.scrollHeight}}
 function go(p){T.page=p;if(innerWidth<=768)T.open=false;render()}
 function gsearch(q){const box=$("#gsr");if(!q.trim()){box.innerHTML="";return}q=q.toLowerCase();
