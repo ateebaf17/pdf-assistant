@@ -8,6 +8,9 @@ This backend adds genuine Python-based PDF processing and machine-learning retri
 - Builds a TF-IDF index with scikit-learn.
 - Ranks passages for a question using cosine similarity.
 - Returns matching passages with PDF page numbers.
+- Validates PDF file signatures and rejects empty, oversized, unreadable, or non-searchable uploads.
+- Keeps at most 10 indexed documents in memory so the demo process has a bounded document cache.
+- Includes automated API tests for health checks, uploads, retrieval, and validation.
 
 **Important:** This is an ML-powered retrieval API, not a generative chatbot. It does not call an LLM or invent answers. Scanned PDFs need OCR, which is not included. Uploaded files and indexes are held in memory and disappear when the server restarts. This is a development/demo backend, not production storage.
 
@@ -35,6 +38,11 @@ uvicorn backend.main:app --reload
 ```
 
 6. Open the interactive API page at http://127.0.0.1:8000/docs.
+7. Run the backend tests from the repository root:
+
+```powershell
+py -m pytest backend -q
+```
 
 ## API flow
 1. `POST /documents` — choose a PDF using the `file` field. Save the returned `document_id`.
