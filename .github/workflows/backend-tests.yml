@@ -26,3 +26,15 @@ jobs:
         run: python -m pip install -r backend/requirements.txt
       - name: Run backend tests
         run: python -m pytest backend -q
+      - name: Check frontend JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.S | re.I)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found in index.html")
+          Path("/tmp/pdf-assistant-app.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/pdf-assistant-app.js
