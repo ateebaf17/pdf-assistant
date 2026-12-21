@@ -196,7 +196,7 @@ function chatView(){const c=conv(),rd=ready();
  const msgs=c.msgs.length?c.msgs.map((m,i)=>{if(m.role=="user")return`<div class="m u"><div class="bub">${esc(m.text)}</div></div>`;
   if(m.pending)return`<div class="m a"><div class="bub"><span class="dots"><span></span><span></span><span></span></span></div></div>`;
   const last=i==c.msgs.length-1;
-  return`<div class="m a"><div class="bub">${m.html}${m.hits&&m.hits.length&&S.settings.showsrc?`<details><summary class="muted">Sources</summary>${m.hits.map((h,j)=>`<div class="src"><b>${esc(h.doc)} · page ${h.page}</b><br>${hl(h.text,m.query||"")}</div>`).join("")}</details>`:""}
+  return`<div class="m a"><div class="bub">${m.backendWarning?`<div class="muted" style="margin-bottom:8px">⚠ ${esc(m.backendWarning)}</div>`:""}${m.html}${m.hits&&m.hits.length&&S.settings.showsrc?`<details><summary class="muted">Sources</summary>${m.hits.map((h,j)=>`<div class="src"><b>${esc(h.doc)} · page ${h.page}</b><br>${hl(h.text,m.query||"")}</div>`).join("")}</details>`:""}
   <div class="acts"><button class="btn" data-a="copy" data-i="${i}">${ic("copy")}Copy</button><button class="btn ${m.fb=="up"?"on":""}" data-a="fb" data-i="${i}" data-v="up">${ic("up")}</button><button class="btn ${m.fb=="down"?"on":""}" data-a="fb" data-i="${i}" data-v="down"><span class="dn">${ic("up")}</span></button></div>
   ${last&&m.follow&&m.follow.length?`<div class="chips" style="margin-top:8px">${m.follow.map(f=>`<span class="chip" data-a="follow" data-q="${esc(f)}">${esc(f)}</span>`).join("")}</div>`:""}</div></div>`}).join(""):
   `<div class="card muted">Ask a question about your PDFs, or try “Summarise the document”. ${rd.length?"":"You haven’t uploaded a PDF yet: open <b>Upload PDF</b> in the sidebar."}</div>`;
