@@ -76,7 +76,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
-    if len(raw) > 20 * 1024 * 1024:
+    if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="PDF must be 20 MB or smaller.")
 
     if not raw.startswith(b"%PDF-"):
