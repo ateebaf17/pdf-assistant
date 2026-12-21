@@ -28,6 +28,8 @@ app.add_middleware(
 
 # In-memory demo store. Documents are cleared whenever the API process restarts.
 DOCUMENTS: Dict[str, dict] = {}
+MAX_STORED_DOCUMENTS = 10
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
 class SearchRequest(BaseModel):
@@ -76,6 +78,9 @@ async def upload_pdf(file: UploadFile = File(...)):
     if len(raw) > 20 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="PDF must be 20 MB or smaller.")
 
+    if not raw.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="The file does not have a valid PDF signature.")
+
     try:
         pdf = fitz.open(stream=raw, filetype="pdf")
         pages = []
@@ -94,7 +99,15 @@ async def upload_pdf(file: UploadFile = File(...)):
     document_id = hashlib.sha256(raw).hexdigest()[:16]
     texts = [item["text"] for item in chunks]
     vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=30000)
-    matrix = vectorizer.fit_transform(texts)
+    try:
+        matrix = vectorizer.fit_transform(texts)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="The PDF contains text, but not enough searchable words to build an index.") from exc
+
+    # Keep the demo API memory-bounded. Re-uploading the same PDF replaces its entry.
+    DOCUMENTS.pop(document_id, None)
+    while len(DOCUMENTS) >= MAX_STORED_DOCUMENTS:
+        DOCUMENTS.pop(next(iter(DOCUMENTS)))
     DOCUMENTS[document_id] = {
         "name": file.filename or "uploaded.pdf",
         "pages": len(pages),
