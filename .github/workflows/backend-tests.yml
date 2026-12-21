@@ -5,6 +5,7 @@ on:
     branches: [main, submission-improvements]
     paths:
       - "backend/**"
+      - "index.html"
       - ".github/workflows/backend-tests.yml"
   pull_request:
     branches: [main]
