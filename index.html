@@ -178,7 +178,7 @@ async function ask(text){const c=conv();c.msgs.push({role:"user",text});if(c.msg
  try{const base=(S.settings.backendUrl||API_BASE).trim().replace(/\/+$/,""),ids=scopeIds(),remote=base&&S.docs.filter(d=>ids.includes(d.id)&&d.backendId);
   if(remote.length){
    const history=c.msgs.slice(0,-2).filter(m=>m.text&&!m.pending).slice(-6).map(m=>({role:m.role,text:m.text}));
-   const response=await fetch(base+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({document_ids:remote.map(d=>d.backendId),question:text,history,top_k:Math.min(Math.max(S.settings.topk,4),8)})});
+   const response=await fetch(base+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({document_ids:remote.map(d=>d.backendId),question:text,history,conversation_id:String(c.id),top_k:Math.min(Math.max(S.settings.topk,4),8)})});
    if(!response.ok){let detail="HTTP "+response.status;try{detail=(await response.json()).detail||detail}catch(_){}throw new Error(detail)}
    const data=await response.json(),hits=(data.sources||[]).map(h=>({doc:h.filename,page:h.page,text:h.text,relevance:h.relevance})),pages=data.cited_pages||[];
    if(data.mode=="ai")Object.assign(pending,{text:data.answer,html:md(data.answer.replace(/^\s*[*•]\s+/gm,"- "))+`<div class="muted" style="margin-top:6px">AI answer based on your PDF${pages.length?" · page"+(pages.length>1?"s ":" ")+pages.join(", "):""}</div>`,hits,query:text,backend:true});
@@ -287,7 +287,7 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"newchat":newConv();go("chat");break;
  case"renamethread":{const c=byId(S.convs,id);const name=prompt("Rename this chat",c.title);if(name&&name.trim()){c.title=name.trim();c.updated=Date.now();cacheConversation(c);save();render()}break}
  case"deletethread":{ // CACHE INVALIDATE: remove the deleted thread from both browser caches.
- const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}save();if(!S.cur)newConv();render()}break}
+ const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}fetch(API_BASE+"/sessions/"+encodeURIComponent(c.id),{method:"DELETE"}).catch(()=>{});save();if(!S.cur)newConv();render()}break}
  case"docfilter":T.docFilter=el.dataset.k;render();break;
  case"nav":if(el.dataset.k=="ai-chat"){if(!S.cur)newConv();go("chat")}else go(el.dataset.k);break;
  case"runai":{const kind=el.dataset.k,topic=$("#aitopic")?$("#aitopic").value.trim():"";if(!ready().length){toast("Upload and process a PDF first");break}if((kind==="ai-explain"||kind==="ai-find")&&!topic){toast("Enter a topic or phrase first");break}if(!S.cur)newConv();go("chat");ask(AI_PROMPTS[kind](topic));break}
