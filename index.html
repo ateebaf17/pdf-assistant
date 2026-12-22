@@ -195,6 +195,33 @@ input[type=text],input[type=number],select,.inp textarea{border-color:var(--line
 .thread-actions button{color:#f0cbd5!important}
 .thread-actions button:hover{background:#ffffff20!important}
 
+/* Centered rose-gold introduction on the Overview page */
+.overview-page .overview-intro{
+  text-align:center!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:34px 28px!important;
+  margin:0 auto 18px!important;
+  background:linear-gradient(135deg,#fff8f7 0%,#f3d9d5 52%,#e7c0b7 100%)!important;
+  border:1px solid #d9aaa5!important;
+  border-radius:18px!important;
+  box-shadow:0 12px 30px #6b293015!important;
+}
+.overview-page .overview-intro h1{
+  color:#713b43!important;
+  margin:0 0 12px!important;
+  font-size:clamp(1.8rem,4vw,2.7rem)!important;
+  line-height:1.15!important;
+}
+.overview-page .overview-intro p{
+  color:#76575a!important;
+  max-width:720px!important;
+  margin:0 auto!important;
+  font-size:1.04rem!important;
+  line-height:1.7!important;
+}
 </style>
 </head>
 <body>
@@ -511,32 +538,3 @@ $("#scrim").onclick=()=>{T.open=false;$("#app").classList.add("closed")};
 </script>
 </body>
 </html>
-
-
-/* Centered rose-gold introduction on the Overview page */
-.overview-page .overview-intro{
-  text-align:center!important;
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:center!important;
-  padding:34px 28px!important;
-  margin:0 auto 18px!important;
-  background:linear-gradient(135deg,#fff8f7 0%,#f3d9d5 52%,#e7c0b7 100%)!important;
-  border:1px solid #d9aaa5!important;
-  border-radius:18px!important;
-  box-shadow:0 12px 30px #6b293015!important;
-}
-.overview-page .overview-intro h1{
-  color:#713b43!important;
-  margin:0 0 12px!important;
-  font-size:clamp(1.8rem,4vw,2.7rem)!important;
-  line-height:1.15!important;
-}
-.overview-page .overview-intro p{
-  color:#76575a!important;
-  max-width:720px!important;
-  margin:0 auto!important;
-  font-size:1.04rem!important;
-  line-height:1.7!important;
-}
