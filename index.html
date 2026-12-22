@@ -286,7 +286,8 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  switch(a){
  case"newchat":newConv();go("chat");break;
  case"renamethread":{const c=byId(S.convs,id);const name=prompt("Rename this chat",c.title);if(name&&name.trim()){c.title=name.trim();c.updated=Date.now();cacheConversation(c);save();render()}break}
- case"deletethread":{ // CACHE INVALIDATE: remove the deleted thread from both browser caches.\n const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}save();if(!S.cur)newConv();render()}break}
+ case"deletethread":{ // CACHE INVALIDATE: remove the deleted thread from both browser caches.
+ const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}save();if(!S.cur)newConv();render()}break}
  case"nav":if(el.dataset.k=="ai-chat"){if(!S.cur)newConv();go("chat")}else go(el.dataset.k);break;
  case"runai":{const kind=el.dataset.k,topic=$("#aitopic")?$("#aitopic").value.trim():"";if(!ready().length){toast("Upload and process a PDF first");break}if((kind==="ai-explain"||kind==="ai-find")&&!topic){toast("Enter a topic or phrase first");break}if(!S.cur)newConv();go("chat");ask(AI_PROMPTS[kind](topic));break}
  case"starter":ask(el.dataset.q);break;
