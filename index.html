@@ -16,8 +16,8 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,input,select{font:inherit;color:inherit}
 .app{display:flex;height:100%;overflow:hidden}
-.sb{width:290px;flex:none;background:var(--sb);border-right:1px solid var(--line);display:flex;flex-direction:column;transition:margin-left .3s ease,transform .3s ease}
-.app.closed .sb{margin-left:-290px}
+.sb{width:260px;flex:none;background:var(--sb);border-right:1px solid var(--line);display:flex;flex-direction:column;transition:margin-left .3s ease,transform .3s ease}
+.app.closed .sb{margin-left:-260px}
 .brand{padding:16px 16px 8px;font-weight:700;color:var(--accent);font-size:1.1rem}
 .sbs{padding:0 12px 8px}
 .sbs input{width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
@@ -40,7 +40,7 @@ button,input,select{font:inherit;color:inherit}
 .top h1{font-size:1.05rem;margin:0}
 .view{flex:1;overflow:auto;padding:16px}
 .view.chatv{display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}
-.wrap{max-width:900px;margin:auto;width:100%}
+.wrap{max-width:900px;margin:auto;width:100%}.chat-column{max-width:768px;width:100%;margin:0 auto;display:flex;flex-direction:column;min-height:0;flex:1}.thread-list{flex:1;overflow:auto;padding:8px 10px}.thread-group{margin:12px 0 5px;color:var(--muted);font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.thread-row{display:flex;align-items:center;gap:4px;border-radius:9px;margin:2px 0;padding:3px}.thread-row.active{background:var(--soft)}.thread-open{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;background:none;padding:8px;cursor:pointer}.thread-actions{display:flex;opacity:0;gap:2px}.thread-row:hover .thread-actions,.thread-row:focus-within .thread-actions{opacity:1}.thread-actions button{border:0;background:none;padding:5px;cursor:pointer;border-radius:6px}.thread-actions button:hover{background:var(--line)}.sb-primary{margin:8px 12px;width:calc(100% - 24px);justify-content:center;padding:10px}.sb-links{padding:8px 10px;border-top:1px solid var(--line)}.sb-links button{width:100%;text-align:left;margin:2px 0}.chatv .wrap{max-width:none}.chat-column #msgs{width:100%;max-width:768px;margin:0 auto}.chat-column .inp{width:100%;max-width:768px;margin:0 auto}.starter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;max-width:768px;margin:24px auto}.starter-grid button{white-space:normal;text-align:left;min-height:72px}.chat-empty{margin:auto;width:100%;max-width:768px;text-align:center;padding:24px}.inp textarea{flex:1;resize:none;max-height:180px;min-height:48px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--text);line-height:1.45}
 .scrim{display:none}
 @media(max-width:768px){
  .sb{position:fixed;z-index:50;top:0;bottom:0;left:0;margin-left:0!important;transform:translateX(-105%);box-shadow:0 0 30px rgba(0,0,0,.3)}
@@ -113,7 +113,10 @@ const DB={open(){return _db||(_db=new Promise(res=>{try{const r=indexedDB.open("
  async del(k){delete MEM[k];const d=await this.open();if(!d)return;try{d.transaction("kv","readwrite").objectStore("kv").delete(k)}catch(e){}}};
 let S={docs:[],convs:[],created:[],settings:{theme:"light",font:"M",topk:3,showsrc:true,backendUrl:API_BASE},nextId:1,cur:null};
 let T={page:"home",gen:null,off:new Set(),folder:null,confirm:false,open:innerWidth>768};
-let st=null;function save(){clearTimeout(st);st=setTimeout(()=>DB.set("state",JSON.parse(JSON.stringify(S))),250)}
+let st=null;// CACHE WRITE: keep the active state immediately available in memory and persist it to IndexedDB.
+const conversationCache=new Map();
+function cacheConversation(c){if(!c)return;conversationCache.set(c.id,JSON.parse(JSON.stringify(c)));try{localStorage.setItem("pdfassist:thread:"+c.id,JSON.stringify(c))}catch(e){}}
+function save(){clearTimeout(st);S.activePage=T.page;S.convs.forEach(cacheConversation);try{localStorage.setItem("pdfassist:sidebar",JSON.stringify({cur:S.cur,threads:S.convs.map(c=>({id:c.id,title:c.title,updated:c.updated,del:c.del}))}))}catch(e){}st=setTimeout(()=>DB.set("state",JSON.parse(JSON.stringify(S))),120)}
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)};
 function dl(name,data,mime){const a=document.createElement("a");a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime||"text/plain"}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Download started (works in the downloaded copy of the site)")}
 const stamp=t=>new Date(t).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});
@@ -164,12 +167,12 @@ function hl(text,q){const qs=[...new Set(toks(q))];let h=esc(text);if(!qs.length
 /* ---------- state helpers ---------- */
 const ready=()=>S.docs.filter(d=>!d.del&&d.status==="ready");
 const scopeIds=()=>ready().filter(d=>!T.off.has(d.id)).map(d=>d.id);
-function newConv(){const c={id:S.nextId++,title:"New conversation",msgs:[],del:0,updated:Date.now()};S.convs.push(c);S.cur=c.id;save();return c}
+function newConv(){const c={id:S.nextId++,title:"New chat",msgs:[],del:0,updated:Date.now()};S.convs.push(c);S.cur=c.id;T.page="chat";cacheConversation(c);save();return c}
 function conv(){let c=S.convs.find(c=>c.id===S.cur&&!c.del);return c||newConv()}
 function docText(ids){return S.docs.filter(d=>ids.includes(d.id)).flatMap(d=>d.pages)}
 
 /* ---------- chat ---------- */
-async function ask(text){const c=conv();c.msgs.push({role:"user",text});if(c.msgs.length==1)c.title=text.slice(0,40);c.msgs.push({role:"assistant",pending:true});c.updated=Date.now();render();
+async function ask(text){const c=conv();c.msgs.push({role:"user",text});if(c.msgs.length==1)c.title=text.slice(0,40);c.msgs.push({role:"assistant",pending:true});c.updated=Date.now();cacheConversation(c);save();render();
  const pending=c.msgs[c.msgs.length-1];
  try{const base=(S.settings.backendUrl||API_BASE).trim().replace(/\/+$/,""),ids=scopeIds(),remote=base&&S.docs.filter(d=>ids.includes(d.id)&&d.backendId);
   if(remote.length){
@@ -182,7 +185,7 @@ async function ask(text){const c=conv();c.msgs.push({role:"user",text});if(c.msg
    else Object.assign(pending,{text:data.answer,html:"<p>"+esc(data.answer)+"</p>",hits:[],backend:true});
   }else Object.assign(pending,answer(text,c));
  }catch(err){Object.assign(pending,answer(text,c));pending.backendWarning="Python backend unavailable; answered using browser retrieval. "+err.message}
- pending.pending=false;save();render()}
+ pending.pending=false;c.updated=Date.now();cacheConversation(c);save();render()}
 function answer(q,c){const ids=scopeIds(),low=q.toLowerCase();
  if(!ids.length)return{text:"Please upload a PDF first (sidebar → Upload PDF), then I can answer questions about it.",html:"<p>Please upload a PDF first (sidebar → <b>Upload PDF</b>), then I can answer questions about it.</p>"};
  const pages=docText(ids),all=pages.join("\n"),mk=t=>({text:t,html:md(t)});
@@ -204,7 +207,7 @@ function chatView(){const c=conv(),rd=ready();
   <div class="acts"><button class="btn" data-a="copy" data-i="${i}">${ic("copy")}Copy</button><button class="btn ${m.fb=="up"?"on":""}" data-a="fb" data-i="${i}" data-v="up">${ic("up")}</button><button class="btn ${m.fb=="down"?"on":""}" data-a="fb" data-i="${i}" data-v="down"><span class="dn">${ic("up")}</span></button></div>
   ${last&&m.follow&&m.follow.length?`<div class="chips" style="margin-top:8px">${m.follow.map(f=>`<span class="chip" data-a="follow" data-q="${esc(f)}">${esc(f)}</span>`).join("")}</div>`:""}</div></div>`}).join(""):
   `<div class="card muted">Ask a question about your PDFs, or try “Summarise the document”. ${rd.length?"":"You haven’t uploaded a PDF yet: open <b>Upload PDF</b> in the sidebar."}</div>`;
- return`<div class="wrap" style="display:flex;flex-direction:column;height:100%"><div class="row"><div class="grow">${scope}</div><button class="btn" data-a="clearchat">Clear conversation</button></div><div id="msgs">${msgs}</div><div class="inp"><input type="text" id="ci" placeholder="Ask about your documents…" autocomplete="off"><button class="btn p" data-a="send">${ic("send")}Send</button></div></div>`}
+ return`<div class="chat-column"><div class="row"><div class="grow">${scope}</div><button class="btn" data-a="clearchat">Clear chat</button></div><div id="msgs">${msgs}</div><div class="inp"><textarea id="ci" rows="1" placeholder="Message your PDF Assistant…" autocomplete="off"></textarea><button class="btn p" data-a="send">${ic("send")}Send</button></div></div>`}
 
 /* ---------- documents ---------- */
 async function processFiles(files){for(const f of files){const d={id:S.nextId++,name:f.name,pages:[],chunks:[],folder:"",fav:0,saved:0,del:0,created:Date.now(),opened:Date.now(),status:"processing"};S.docs.push(d);render();
@@ -227,7 +230,7 @@ function docsView(){return`<div class="wrap"><input type="text" id="dq" style="w
 function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
 
 /* ---------- views ---------- */
-const NAV_GROUPS=[["Home",[["home","Dashboard","book"]]],["Conversations",[["new","New Conversation","plus"],["conversations","Conversations","conv"],["history","Chat History","clock"]]],["AI Tools",[["ai-chat","AI Chat with PDF","chat"],["ai-summary","PDF Summariser","book"],["ai-explain","Topic Explanation","help"],["ai-extract","Information Extractor","file"],["ai-find","Find in PDF","recent"]]],["Study Tools",[["tools","Study Tools","book"]]],["Documents",[["upload","Upload PDF","upload"],["documents","My Documents","file"],["saved","Saved Documents","bookmark"],["created","Created Documents","edit"],["recent","Recent Files","recent"],["favourites","Favourites","star"],["folders","Folders and Collections","folder"],["trash","Trash","trash"]]],["Support",[["settings","Settings","set"],["help","Help and Support","help"]]]];
+const NAV_GROUPS=[["",[["home","Home","book"],["tools","AI Study Hub","chat"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["created","Created Documents","edit"],["settings","Settings & Profile","set"]]]];
 const convRows=q=>{q=(q||"").toLowerCase();const r=S.convs.filter(c=>!c.del&&(c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||"").toLowerCase().includes(q)))).sort((a,b)=>b.updated-a.updated);
  return r.length?r.map(c=>`<div class="card"><div class="row"><b class="grow">${esc(c.title)}</b><span class="muted">${stamp(c.updated)} · ${c.msgs.length} messages</span></div><div class="row"><button class="btn p" data-a="openconv" data-id="${c.id}">Open</button><button class="btn" data-a="delconv" data-id="${c.id}">${ic("trash")}Delete</button><input type="text" id="cn${c.id}" value="${esc(c.title)}"><button class="btn" data-a="rnconv" data-id="${c.id}">Rename</button></div></div>`).join(""):`<div class="card muted">No conversations found.</div>`};
 const histRows=q=>{q=(q||"").toLowerCase();const r=[];S.convs.filter(c=>!c.del).forEach(c=>c.msgs.forEach(m=>{if(m.text&&m.text.toLowerCase().includes(q))r.push({c,m})}));
