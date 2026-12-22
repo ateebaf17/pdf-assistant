@@ -26,6 +26,7 @@ button,input,select{font:inherit;color:inherit}
 .nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer}
 .nav button:hover{background:var(--soft)}
 .nav button.on{background:var(--accent);color:var(--accent-t)}
+.rename-backdrop{position:fixed;inset:0;background:#16090db8;display:grid;place-items:center;padding:20px;z-index:9999}.rename-dialog{width:min(420px,100%);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 60px #0005}.rename-dialog h3{margin:0 0 6px}.rename-dialog p{margin:0 0 16px;color:var(--muted)}.rename-dialog input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-bottom:18px}.rename-dialog .row{display:flex;justify-content:flex-end;gap:8px}
 .nav-group{margin:4px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .nav-group summary{list-style:none;padding:8px 12px;color:var(--muted);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .nav-group summary::-webkit-details-marker{display:none}
@@ -225,13 +226,13 @@ async function preview(id){const box=$("#pv"+id);if(!box)return;if(box.innerHTML
 function docCard(d,q){const snip=q?(()=>{for(let i=0;i<d.pages.length;i++){const j=d.pages[i].toLowerCase().indexOf(q.toLowerCase());if(j>=0)return`<div class="src">Page ${i+1}: …${esc(d.pages[i].slice(Math.max(0,j-60),j+100).replace(/\n/g," "))}…</div>`}return""})():"";
  return`<div class="card"><div class="row"><b class="grow">${d.fav?"⭐ ":""}📄 ${esc(d.name)}</b><span class="muted">${d.pages.length} pages · <span class="${d.status.startsWith("failed")?"bad":d.status=="ready"?"ok":""}">${esc(d.status)}</span>${d.backendStatus?" · Python API: "+esc(d.backendStatus):""}</span></div>${snip}
  <div class="row"><button class="btn" data-a="pv" data-id="${d.id}">Preview</button><button class="btn" data-a="favdoc" data-id="${d.id}">${ic("star")}${d.fav?"Unfavourite":"Favourite"}</button><button class="btn" data-a="savedoc" data-id="${d.id}">${ic("bookmark")}${d.saved?"Unsave":"Save"}</button><button class="btn" data-a="dldoc" data-id="${d.id}">${ic("dl")}Download</button><button class="btn" data-a="deldoc" data-id="${d.id}">${ic("trash")}Delete</button></div>
- <div class="row"><input type="text" id="rn${d.id}" value="${esc(d.name)}"><button class="btn" data-a="rndoc" data-id="${d.id}">Rename</button></div><div id="pv${d.id}"></div></div>`}
+ <div class="row"><button class="btn" data-a="renamedoc" data-id="${d.id}">✎ Rename document</button></div><div id="pv${d.id}"></div></div>`}
 const docs=(rows,q)=>rows.length?rows.map(d=>docCard(d,q)).join(""):`<div class="card muted">Nothing here yet.</div>`;
 function docsView(){const rows=S.docs.filter(d=>!d.del&&(T.docFilter!=="saved"||d.saved)).sort((a,b)=>b.created-a.created);return`<div class="wrap"><div class="row"><button class="btn ${T.docFilter!=="saved"?"on":""}" data-a="docfilter" data-k="all">All documents</button><button class="btn ${T.docFilter==="saved"?"on":""}" data-a="docfilter" data-k="saved">Saved documents</button></div><input type="text" id="dq" style="width:100%;margin-bottom:10px" placeholder="Search by name or document content"><div id="dl">${docs(rows)}</div></div>`}
 function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(T.docFilter!=="saved"||d.saved)&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
 
 /* ---------- views ---------- */
-const NAV_GROUPS=[["",[["home","Home","book"],["tools","AI Study Hub","chat"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["created","Created Documents","edit"],["settings","Settings & Profile","set"]]]];
+const NAV_GROUPS=[["",[["home","Home","book"],["tools","AI Study Hub","chat"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["favourites","⭐ Favourites","star"],["created","Created Documents","edit"],["settings","Settings & Profile","set"]]]];
 const convRows=q=>{q=(q||"").toLowerCase();const r=S.convs.filter(c=>!c.del&&(c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||"").toLowerCase().includes(q)))).sort((a,b)=>b.updated-a.updated);
  return r.length?r.map(c=>`<div class="card"><div class="row"><b class="grow">${esc(c.title)}</b><span class="muted">${stamp(c.updated)} · ${c.msgs.length} messages</span></div><div class="row"><button class="btn p" data-a="openconv" data-id="${c.id}">Open</button><button class="btn" data-a="delconv" data-id="${c.id}">${ic("trash")}Delete</button><input type="text" id="cn${c.id}" value="${esc(c.title)}"><button class="btn" data-a="rnconv" data-id="${c.id}">Rename</button></div></div>`).join(""):`<div class="card muted">No conversations found.</div>`};
 const histRows=q=>{q=(q||"").toLowerCase();const r=[];S.convs.filter(c=>!c.del).forEach(c=>c.msgs.forEach(m=>{if(m.text&&m.text.toLowerCase().includes(q))r.push({c,m})}));
@@ -305,7 +306,9 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"favdoc":{const d=byId(S.docs,id);d.fav=d.fav?0:1;save();render();break}
  case"savedoc":{const d=byId(S.docs,id);d.saved=d.saved?0:1;save();render();break}
  case"deldoc":byId(S.docs,id).del=1;save();render();break;
- case"rndoc":{byId(S.docs,id).name=$("#rn"+id).value||"Untitled.pdf";save();render();break}
+ case"renamedoc":{const d=byId(S.docs,id);document.body.insertAdjacentHTML("beforeend",`<div class="rename-backdrop" id="rename-modal"><div class="rename-dialog" role="dialog" aria-modal="true" aria-labelledby="rename-title"><h3 id="rename-title">Rename document</h3><p>Choose a clear name for your PDF.</p><input id="rename-value" type="text" value="${esc(d.name)}" maxlength="180"><div class="row"><button class="btn" data-a="cancelrename">Cancel</button><button class="btn p" data-a="confirmrename" data-id="${d.id}">Save name</button></div></div></div>`);$("#rename-value").focus();$("#rename-value").select();break}
+ case"cancelrename":$("#rename-modal")?.remove();break;
+ case"confirmrename":{const d=byId(S.docs,id),name=$("#rename-value").value.trim();if(!name){toast("Enter a document name");break}d.name=/\.pdf$/i.test(name)?name:name+".pdf";save();$("#rename-modal")?.remove();render();toast("Document renamed");break}
  case"dldoc":{const d=byId(S.docs,id),b=BL[id]||await DB.get("pdf"+id);b?dl(d.name,b):toast("Original file not available");break}
  case"gdoc":T.page="documents";$("#gs").value="";$("#gsr").innerHTML="";render();$("#dq").value=el.dataset.q;filterDocs(el.dataset.q);break;
  
