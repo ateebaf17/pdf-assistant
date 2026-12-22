@@ -11,3 +11,7 @@ services:
         value: 3.11.11
       - key: CORS_ORIGINS
         value: https://ateebaf17.github.io
+      - key: GEMINI_API_KEY
+        sync: false   # secret: you type it in Render's dashboard, it is never stored in GitHub
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
