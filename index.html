@@ -171,6 +171,9 @@ input[type=text],input[type=number],select,.inp textarea{border-color:var(--line
   padding:7px 9px 14px!important;
   border-bottom:1px solid #ffffff18;
 }
+/* Keep chat history scrollable without showing the scrollbar thumb */
+.thread-list{scrollbar-width:none!important;-ms-overflow-style:none!important}
+.thread-list::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
 .thread-group{
   color:#d9a0ae!important;
   font-size:.66rem!important;
