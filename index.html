@@ -300,7 +300,8 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"dldoc":{const d=byId(S.docs,id),b=BL[id]||await DB.get("pdf"+id);b?dl(d.name,b):toast("Original file not available");break}
  case"gdoc":T.page="documents";$("#gs").value="";$("#gsr").innerHTML="";render();$("#dq").value=el.dataset.q;filterDocs(el.dataset.q);break;
  case"openfolder":T.folder=el.dataset.f;render();break;
- case"pickkind":T.kind=el.dataset.k;render();break;\n case"gen":{const ids=[...document.querySelectorAll(".td:checked")].map(x=>+x.value),kind=$("#tk").value,n=+$("#tn").value||8;if(!ids.length){toast("Select a document");break}
+ case"pickkind":T.kind=el.dataset.k;render();break;
+ case"gen":{const ids=[...document.querySelectorAll(".td:checked")].map(x=>+x.value),kind=$("#tk").value,n=+$("#tn").value||8;if(!ids.length){toast("Select a document");break}
   const names=S.docs.filter(d=>ids.includes(d.id)).map(d=>d.name).join(", ").slice(0,60);
   if(kind=="Topic explanation"){const t=$("#tt").value.trim();if(!t){toast("Enter a topic");break}const h=retrieve(t,ids,4);T.gen={kind,title:"Topic explanation – "+t,md:h.length?"Assembled from the most relevant passages of your documents.\n"+bul(points(h.map(x=>x.text).join(" "),5))+"\n\n**Sources:** "+h.map(x=>`${x.doc} p.${x.page}`).join(", "):"No relevant passages found for this topic."}}
   else{const g=generate(kind,docText(ids),n);if(!g){toast("No usable text found");break}g.title=kind+" – "+names;T.gen=g}render();break}
