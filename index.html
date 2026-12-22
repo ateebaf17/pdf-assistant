@@ -228,7 +228,7 @@ function docCard(d,q){const snip=q?(()=>{for(let i=0;i<d.pages.length;i++){const
  <div class="row"><input type="text" id="rn${d.id}" value="${esc(d.name)}"><button class="btn" data-a="rndoc" data-id="${d.id}">Rename</button><input type="text" id="fo${d.id}" value="${esc(d.folder)}" placeholder="Folder"><button class="btn" data-a="mvdoc" data-id="${d.id}">Move</button></div><div id="pv${d.id}"></div></div>`}
 const docs=(rows,q)=>rows.length?rows.map(d=>docCard(d,q)).join(""):`<div class="card muted">Nothing here yet.</div>`;
 function docsView(){const rows=S.docs.filter(d=>!d.del&&(T.docFilter!=="saved"||d.saved)).sort((a,b)=>b.created-a.created);return`<div class="wrap"><div class="row"><button class="btn ${T.docFilter!=="saved"?"on":""}" data-a="docfilter" data-k="all">All documents</button><button class="btn ${T.docFilter==="saved"?"on":""}" data-a="docfilter" data-k="saved">Saved documents</button></div><input type="text" id="dq" style="width:100%;margin-bottom:10px" placeholder="Search by name or document content"><div id="dl">${docs(rows)}</div></div>`}
-function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
+function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(T.docFilter!=="saved"||d.saved)&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
 
 /* ---------- views ---------- */
 const NAV_GROUPS=[["",[["home","Home","book"],["tools","AI Study Hub","chat"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["created","Created Documents","edit"],["settings","Settings & Profile","set"]]]];
