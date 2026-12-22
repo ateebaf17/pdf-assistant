@@ -309,10 +309,8 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"savedoc":{const d=byId(S.docs,id);d.saved=d.saved?0:1;save();render();break}
  case"deldoc":byId(S.docs,id).del=1;save();render();break;
  case"rndoc":{byId(S.docs,id).name=$("#rn"+id).value||"Untitled.pdf";save();render();break}
- case"mvdoc":{byId(S.docs,id).folder=$("#fo"+id).value.trim();save();render();break}
  case"dldoc":{const d=byId(S.docs,id),b=BL[id]||await DB.get("pdf"+id);b?dl(d.name,b):toast("Original file not available");break}
  case"gdoc":T.page="documents";$("#gs").value="";$("#gsr").innerHTML="";render();$("#dq").value=el.dataset.q;filterDocs(el.dataset.q);break;
- case"openfolder":T.folder=el.dataset.f;render();break;
  
  case"gen":{const ids=[...document.querySelectorAll(".td:checked")].map(x=>+x.value),kind=$("#tk").value,n=+$("#tn").value||8;if(!ids.length){toast("Select a document");break}
   const names=S.docs.filter(d=>ids.includes(d.id)).map(d=>d.name).join(", ").slice(0,60);
