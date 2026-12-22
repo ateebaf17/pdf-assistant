@@ -86,9 +86,10 @@ h3,h4,h5{margin:.7em 0 .3em}
 <div class="app" id="app">
  <aside class="sb">
   <div class="brand">📄 PDF Assistant</div>
-  <div class="sbs"><input id="gs" type="text" placeholder="Search conversations and documents"></div>
-  <div id="gsr"></div>
-  <nav class="nav" id="nav"></nav>
+  <button class="btn p sb-primary" data-a="newchat">＋ New Chat</button>
+  <div class="sbs"><input id="gs" type="text" placeholder="Search chats and documents"></div><div id="gsr"></div>
+  <div class="thread-list" id="thread-list"></div>
+  <nav class="sb-links" id="nav"></nav>
  </aside>
  <div class="scrim" id="scrim"></div>
  <div class="main">
@@ -268,10 +269,11 @@ const VIEWS={home:["Dashboard",homeView],chat:["Chat",chatView],"ai-summary":["P
 };
 
 /* ---------- render ---------- */
+function threadListView(){const live=S.convs.filter(c=>!c.del).sort((a,b)=>b.updated-a.updated),now=new Date(),start=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),today=start(now),yesterday=today-86400000,week=today-7*86400000;const groups={"Today":[],"Yesterday":[],"Previous 7 Days":[],"Older":[]};live.forEach(c=>{const t=start(new Date(c.updated||Date.now()));groups[t>=today?"Today":t>=yesterday?"Yesterday":t>=week?"Previous 7 Days":"Older"].push(c)});return Object.entries(groups).filter(([,a])=>a.length).map(([name,items])=>`<div class="thread-group">${name}</div>${items.map(c=>`<div class="thread-row ${S.cur===c.id&&T.page==="chat"?"active":""}"><button class="thread-open" data-a="openconv" data-id="${c.id}" title="${esc(c.title)}">${esc(c.title||"New chat")}</button><div class="thread-actions"><button title="Rename chat" data-a="renamethread" data-id="${c.id}>✎</button><button title="Delete chat" data-a="deletethread" data-id="${c.id}>×</button></div></div>`).join("")}`).join("")||'<div class="muted" style="padding:12px">Your chats will appear here.</div>'}
 function render(){const draft=$("#ci")?$("#ci").value:"";document.documentElement.dataset.theme=S.settings.theme;document.documentElement.style.fontSize={S:"14px",M:"16px",L:"18px"}[S.settings.font];
  $("#app").classList.toggle("closed",!T.open);const v=VIEWS[T.page]||VIEWS.chat;$("#ttl").textContent=v[0];$("#view").className="view"+(T.page=="chat"?" chatv":"");$("#view").innerHTML=v[1]();
- $("#nav").innerHTML=NAV_GROUPS.map(([group,items])=>`<details class="nav-group" ${items.some(([k])=>T.page==k||k=="new"&&T.page=="chat")?"open":""}><summary>${group}</summary>${items.map(([k,l,i])=>`<button data-a="nav" data-k="${k}" class="${T.page==k||(k=="new"&&T.page=="chat")?"on":""}">${ic(i)}${l}</button>`).join("")}</details>`).join("");
- $("#nav").querySelectorAll(".nav-group").forEach(group=>group.addEventListener("toggle",()=>{if(group.open)$("#nav").querySelectorAll(".nav-group").forEach(other=>{if(other!==group)other.open=false})}));
+ $("#thread-list").innerHTML=threadListView();
+ $("#nav").innerHTML=NAV_GROUPS[0][1].map(([k,l,i])=>`<button data-a="nav" data-k="${k}" class="${T.page==k?"on":""}">${ic(i)}${l}</button>`).join("");
  if(T.page=="chat"){const ci=$("#ci");if(ci){ci.value=draft;}const m=$("#msgs");if(m)m.scrollTop=m.scrollHeight}}
 function go(p){T.page=p;if(innerWidth<=768)T.open=false;render()}
 function gsearch(q){const box=$("#gsr");if(!q.trim()){box.innerHTML="";return}q=q.toLowerCase();
@@ -282,7 +284,10 @@ function gsearch(q){const box=$("#gsr");if(!q.trim()){box.innerHTML="";return}q=
 const byId=(a,id)=>a.find(x=>x.id==id);
 document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]");if(!el)return;const a=el.dataset.a,id=el.dataset.id;
  switch(a){
- case"nav":if(el.dataset.k=="new"){newConv();go("chat")}else if(el.dataset.k=="ai-chat"){if(!S.cur)newConv();go("chat")}else go(el.dataset.k);break;
+ case"newchat":newConv();go("chat");break;
+ case"renamethread":{const c=byId(S.convs,id);const name=prompt("Rename this chat",c.title);if(name&&name.trim()){c.title=name.trim();c.updated=Date.now();cacheConversation(c);save();render()}break}
+ case"deletethread":{const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}save();if(!S.cur)newConv();render()}break}
+ case"nav":if(el.dataset.k=="ai-chat"){if(!S.cur)newConv();go("chat")}else go(el.dataset.k);break;
  case"runai":{const kind=el.dataset.k,topic=$("#aitopic")?$("#aitopic").value.trim():"";if(!ready().length){toast("Upload and process a PDF first");break}if((kind==="ai-explain"||kind==="ai-find")&&!topic){toast("Enter a topic or phrase first");break}if(!S.cur)newConv();go("chat");ask(AI_PROMPTS[kind](topic));break}
  case"send":{const i=$("#ci"),t=i.value.trim();if(t){i.value="";ask(t)}break}
  case"follow":ask(el.dataset.q);break;
@@ -290,7 +295,9 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"clearchat":{const c=conv();c.msgs=[];c.title="New conversation";save();render();break}
  case"copy":{const m=conv().msgs[+el.dataset.i],t=plain(m.text||"");try{await navigator.clipboard.writeText(t);toast("Copied")}catch(_){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();toast(ok?"Copied":"Copy was blocked here; select the text manually")}break}
  case"fb":{const m=conv().msgs[+el.dataset.i];m.fb=m.fb==el.dataset.v?null:el.dataset.v;save();render();break}
- case"openconv":S.cur=+id;$("#gs").value="";$("#gsr").innerHTML="";go("chat");break;
+ case"openconv":{ // CACHE READ: open the in-memory/local copy immediately; no network request is made for chat history.
+ const cached=conversationCache.get(+id);if(cached){const at=S.convs.findIndex(c=>c.id===+id);if(at>=0)S.convs[at]=cached;else S.convs.push(cached)}else{try{const local=localStorage.getItem("pdfassist:thread:"+id);if(local){const c=JSON.parse(local),at=S.convs.findIndex(x=>x.id===+id);if(at>=0)S.convs[at]=c;else S.convs.push(c);conversationCache.set(c.id,c)}}catch(e){}}
+ S.cur=+id;$("#gs").value="";$("#gsr").innerHTML="";T.page="chat";save();go("chat");break}
  case"delconv":byId(S.convs,id).del=1;save();render();break;
  case"rnconv":{byId(S.convs,id).title=$("#cn"+id).value||"Untitled";save();render();break}
  case"process":{const f=$("#fu").files;if(!f.length){toast("Choose at least one PDF first");break}const fl=[...f];$("#fu").value="";await processFiles(fl);toast("Done. See My Documents");break}
@@ -321,7 +328,8 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
 
  case"set":{const k=el.dataset.k,v=el.dataset.v;S.settings[k]=(k=="topk")?+v:(k=="showsrc")?v=="true":v;save();render();break}}});
 document.addEventListener("change",e=>{if(e.target.dataset.a=="scope"){const n=+e.target.dataset.id;e.target.checked?T.off.delete(n):T.off.add(n)}});
-document.addEventListener("keydown",e=>{if(e.target.id=="ci"&&e.key=="Enter"&&!e.shiftKey){e.preventDefault();const t=e.target.value.trim();if(t){e.target.value="";ask(t)}}});
+document.addEventListener("keydown",e=>{if(e.target.id=="ci"&&e.key=="Enter"&&!e.shiftKey){e.preventDefault();const t=e.target.value.trim();if(t){e.target.value="";e.target.style.height="auto";ask(t)}}});
+document.addEventListener("input",e=>{if(e.target.id==="ci"){e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px"}});
 document.addEventListener("input",e=>{const i=e.target.id;if(i=="gs")gsearch(e.target.value);else if(i=="dq")filterDocs(e.target.value);else if(i=="cq")$("#cl").innerHTML=convRows(e.target.value);else if(i=="hq")$("#hl").innerHTML=histRows(e.target.value)});
 $("#burger").onclick=()=>{T.open=!T.open;$("#app").classList.toggle("closed",!T.open)};
 $("#scrim").onclick=()=>{T.open=false;$("#app").classList.add("closed")};
