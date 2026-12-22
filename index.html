@@ -60,7 +60,7 @@ input[type=text],input[type=number],select{padding:8px 11px;border-radius:9px;bo
 .bub{max-width:85%;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);word-wrap:break-word}
 .u .bub{background:var(--accent);color:var(--accent-t);border-color:var(--accent);border-bottom-right-radius:4px}
 .a .bub{border-bottom-left-radius:4px}
-.bub p{margin:.3em 0}.bub ul{margin:.3em 0;padding-left:1.2em}
+.bub p{margin:.3em 0}.bub ul{margin:.3em 0;padding-left:1.2em}.bub pre{overflow:auto;background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:10px}.bub code{font-family:ui-monospace,monospace;font-size:.9em}
 .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .acts .btn{padding:3px 8px}
 .dn{transform:rotate(180deg)}
@@ -154,7 +154,7 @@ function generate(kind,pages,n){const t=pages.join("\n");if(!t.trim())return nul
  else if(kind=="Revision sheet")md="## Keywords\n"+keywords(t,12).join(", ")+"\n\n## One-line recap\n"+bul(points(t,4))+"\n\n## Definitions\n"+D(6);
  else if(kind=="Report")md="## Summary\n"+bul(points(t,6))+"\n\n## Important points\n"+bul(points(t,n))+"\n\n## Key definitions\n"+D(8)+"\n\n## Keywords\n"+keywords(t,15).join(", ");
  else return null;R.md=md;return R}
-function md(s){const L=esc(s).split("\n");let h="",ul=false;const inl=x=>x.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");for(const l of L){if(/^- /.test(l)){if(!ul){h+="<ul>";ul=true}h+="<li>"+inl(l.slice(2))+"</li>";continue}if(ul){h+="</ul>";ul=false}const m=/^(#{1,4}) (.*)/.exec(l);if(m)h+=`<h${m[1].length+2}>${inl(m[2])}</h${m[1].length+2}>`;else if(l.trim())h+="<p>"+inl(l)+"</p>"}return h+(ul?"</ul>":"")}
+function md(s){const L=esc(s).split("\n");let h="",ul=false,code=false;const inl=x=>x.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");for(const l of L){if(/^```/.test(l)){if(ul){h+="</ul>";ul=false}h+=code?"</code></pre>":"<pre><code>";code=!code;continue}if(code){h+=l+"\n";continue}if(/^- /.test(l)){if(!ul){h+="<ul>";ul=true}h+="<li>"+inl(l.slice(2))+"</li>";continue}if(ul){h+="</ul>";ul=false}const m=/^(#{1,4}) (.*)/.exec(l);if(m)h+=`<h${m[1].length+2}>${inl(m[2])}</h${m[1].length+2}>`;else if(l.trim())h+="<p>"+inl(l)+"</p>"}if(ul)h+="</ul>";if(code)h+="</code></pre>";return h}
 const plain=s=>s.replace(/[#*]/g,"");
 
 /* ---------- retrieval (BM25) ---------- */
@@ -286,7 +286,7 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  switch(a){
  case"newchat":newConv();go("chat");break;
  case"renamethread":{const c=byId(S.convs,id);const name=prompt("Rename this chat",c.title);if(name&&name.trim()){c.title=name.trim();c.updated=Date.now();cacheConversation(c);save();render()}break}
- case"deletethread":{const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}save();if(!S.cur)newConv();render()}break}
+ case"deletethread":{ // CACHE INVALIDATE: remove the deleted thread from both browser caches.\n const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}save();if(!S.cur)newConv();render()}break}
  case"nav":if(el.dataset.k=="ai-chat"){if(!S.cur)newConv();go("chat")}else go(el.dataset.k);break;
  case"runai":{const kind=el.dataset.k,topic=$("#aitopic")?$("#aitopic").value.trim():"";if(!ready().length){toast("Upload and process a PDF first");break}if((kind==="ai-explain"||kind==="ai-find")&&!topic){toast("Enter a topic or phrase first");break}if(!S.cur)newConv();go("chat");ask(AI_PROMPTS[kind](topic));break}
  case"starter":ask(el.dataset.q);break;
