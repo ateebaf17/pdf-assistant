@@ -348,7 +348,7 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  }
  if(!target||target.del){toast("This conversation could not be found. Refresh the page and try again.");break}
  conversationCache.set(target.id,JSON.parse(JSON.stringify(target)));
- S.cur=target.id;$("#gs").value="";$("#gsr").innerHTML="";T.page="chat";save();go("chat");break}
+ S.cur=target.id;const searchInput=$("#gs");if(searchInput)searchInput.value="";const searchResults=$("#gsr");if(searchResults)searchResults.innerHTML="";T.page="chat";go("chat");break}
  case"delconv":byId(S.convs,id).del=1;save();render();break;
  case"rnconv":{byId(S.convs,id).title=$("#cn"+id).value||"Untitled";save();render();break}
  case"process":{const f=$("#fu").files;if(!f.length){toast("Choose at least one PDF first");break}const fl=[...f];$("#fu").value="";await processFiles(fl);toast("Done. See My Documents");break}
