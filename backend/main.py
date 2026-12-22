@@ -55,7 +55,7 @@ app.add_middleware(
         if origin.strip()
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -64,6 +64,9 @@ DOCUMENTS: Dict[str, dict] = {}
 # Bounded API retrieval cache: repeated questions reuse TF-IDF results instead of recomputing them.
 RETRIEVAL_CACHE: OrderedDict = OrderedDict()
 MAX_RETRIEVAL_CACHE = 128
+# Per-chat rolling context cache. Each conversation ID is isolated and LRU-bounded.
+CONVERSATION_CONTEXT: OrderedDict = OrderedDict()
+MAX_CONTEXT_SESSIONS = 100
 MAX_STORED_DOCUMENTS = 10
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
@@ -83,6 +86,7 @@ class ChatRequest(BaseModel):
     document_ids: List[str] = Field(min_length=1, max_length=5)
     question: str = Field(min_length=2, max_length=1000)
     history: List[ChatMessage] = Field(default_factory=list, max_length=20)
+    conversation_id: str | None = Field(default=None, max_length=100)
     top_k: int = Field(default=5, ge=1, le=8)
 
 
@@ -235,6 +239,24 @@ def search_pdf(request: SearchRequest):
     }
 
 
+def remember_context(conversation_id: str | None, history: List[dict], question: str, answer: str) -> None:
+    """CACHE WRITE: retain a short rolling context for this conversation only."""
+    if not conversation_id:
+        return
+    recent = trim_history(history + [{"role": "user", "text": question}, {"role": "assistant", "text": answer}])
+    CONVERSATION_CONTEXT[conversation_id] = recent
+    CONVERSATION_CONTEXT.move_to_end(conversation_id)
+    while len(CONVERSATION_CONTEXT) > MAX_CONTEXT_SESSIONS:
+        CONVERSATION_CONTEXT.popitem(last=False)
+
+
+@app.delete("/sessions/{conversation_id}")
+def clear_conversation_context(conversation_id: str):
+    """CACHE INVALIDATE: discard the server-side context when a chat is deleted."""
+    CONVERSATION_CONTEXT.pop(conversation_id, None)
+    return {"status": "ok"}
+
+
 @app.post("/chat")
 async def chat(request: ChatRequest, http_request: Request):
     """Answer a question from the PDF(s) using Gemini; fall back to plain retrieval if needed."""
@@ -249,7 +271,13 @@ async def chat(request: ChatRequest, http_request: Request):
             raise HTTPException(status_code=404, detail="Document not found. Upload the PDF again after restarting the API.")
         documents.append(document)
 
-    history = trim_history([message.model_dump() for message in request.history])
+    supplied_history = [message.model_dump() for message in request.history]
+    # CACHE READ: use this thread's recent context only when the client has no local history to send.
+    if request.conversation_id and not supplied_history:
+        supplied_history = CONVERSATION_CONTEXT.get(request.conversation_id, [])
+    history = trim_history(supplied_history)
+    if request.conversation_id and request.conversation_id in CONVERSATION_CONTEXT:
+        CONVERSATION_CONTEXT.move_to_end(request.conversation_id)
     query = retrieval_query(request.question, history)
 
     hits: List[dict] = []
@@ -259,9 +287,11 @@ async def chat(request: ChatRequest, http_request: Request):
     hits = hits[: request.top_k]
 
     if not hits:
+        answer = "I couldn't find anything about that in the selected documents. Try different keywords."
+        remember_context(request.conversation_id, history, request.question, answer)
         return {
             "mode": "no_evidence",
-            "answer": "I couldn't find anything about that in the selected documents. Try different keywords.",
+            "answer": answer,
             "cited_pages": [],
             "sources": [],
         }
@@ -271,15 +301,18 @@ async def chat(request: ChatRequest, http_request: Request):
         answer = await gemini_client.generate(SYSTEM_PROMPT, prompt)
     except gemini_client.GeminiError as error:
         top = hits[0]
+        fallback_answer = f"{best_sentence(query, top['text'])} (p. {top['page']})"
+        remember_context(request.conversation_id, history, request.question, fallback_answer)
         return {
             "mode": "fallback",
-            "answer": f"{best_sentence(query, top['text'])} (p. {top['page']})",
+            "answer": fallback_answer,
             "ai_error": error.code,
             "cited_pages": [top["page"]],
             "sources": hits,
             "note": "The AI model is unavailable, so this is the closest passage from your PDF, not a written answer.",
         }
 
+    remember_context(request.conversation_id, history, request.question, answer)
     return {"mode": "ai", "answer": answer, "cited_pages": cited_pages(answer, hits), "sources": hits}
 
 
