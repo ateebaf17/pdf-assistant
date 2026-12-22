@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from collections import OrderedDict
 from pathlib import Path
 from typing import Dict, List, Literal
 
@@ -52,6 +53,9 @@ app.add_middleware(
 
 # In-memory demo store. Documents are cleared whenever the API process restarts.
 DOCUMENTS: Dict[str, dict] = {}
+# Bounded API retrieval cache: repeated questions reuse TF-IDF results instead of recomputing them.
+RETRIEVAL_CACHE: OrderedDict = OrderedDict()
+MAX_RETRIEVAL_CACHE = 128
 MAX_STORED_DOCUMENTS = 10
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
@@ -94,6 +98,21 @@ def split_into_chunks(text: str, page_number: int, chunk_size: int = 900) -> Lis
     if current.strip():
         chunks.append({"text": current.strip(), "page": page_number})
     return chunks
+
+
+def retrieve_cached(document_id: str, document: dict, query: str, top_k: int) -> List[dict]:
+    """Return cached passage matches when the same document/query is requested again."""
+    key = (document_id, query.casefold().strip(), top_k)
+    cached = RETRIEVAL_CACHE.get(key)
+    if cached is not None:
+        RETRIEVAL_CACHE.move_to_end(key)
+        return [dict(hit) for hit in cached]
+    results = retrieve(document, query, top_k)
+    RETRIEVAL_CACHE[key] = [dict(hit) for hit in results]
+    RETRIEVAL_CACHE.move_to_end(key)
+    while len(RETRIEVAL_CACHE) > MAX_RETRIEVAL_CACHE:
+        RETRIEVAL_CACHE.popitem(last=False)
+    return results
 
 
 def retrieve(document: dict, query: str, top_k: int) -> List[dict]:
@@ -165,9 +184,17 @@ async def upload_pdf(file: UploadFile = File(...)):
         raise HTTPException(status_code=422, detail="The PDF contains text, but not enough searchable words to build an index.") from exc
 
     # Keep the demo API memory-bounded. Re-uploading the same PDF replaces its entry.
+    # CACHE INVALIDATE: a re-upload or document eviction changes the indexed content.
     DOCUMENTS.pop(document_id, None)
+    for key in list(RETRIEVAL_CACHE):
+        if key[0] == document_id:
+            RETRIEVAL_CACHE.pop(key, None)
     while len(DOCUMENTS) >= MAX_STORED_DOCUMENTS:
-        DOCUMENTS.pop(next(iter(DOCUMENTS)))
+        evicted_id = next(iter(DOCUMENTS))
+        DOCUMENTS.pop(evicted_id)
+        for key in list(RETRIEVAL_CACHE):
+            if key[0] == evicted_id:
+                RETRIEVAL_CACHE.pop(key, None)
     DOCUMENTS[document_id] = {
         "name": file.filename or "uploaded.pdf",
         "pages": len(pages),
@@ -190,7 +217,7 @@ def search_pdf(request: SearchRequest):
     if not document:
         raise HTTPException(status_code=404, detail="Document not found. Upload the PDF again after restarting the API.")
 
-    results = retrieve(document, request.question, request.top_k)
+    results = retrieve_cached(request.document_id, document, request.question, request.top_k)
 
     return {
         "question": request.question,
@@ -219,7 +246,7 @@ async def chat(request: ChatRequest, http_request: Request):
 
     hits: List[dict] = []
     for document in documents:
-        hits.extend(retrieve(document, query, request.top_k))
+        hits.extend(retrieve_cached(document_id, document, query, request.top_k))
     hits.sort(key=lambda hit: hit["relevance"], reverse=True)
     hits = hits[: request.top_k]
 
