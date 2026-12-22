@@ -337,9 +337,18 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"clearchat":{const c=conv();c.msgs=[];c.title="New conversation";save();render();break}
  case"copy":{const m=conv().msgs[+el.dataset.i],t=plain(m.text||"");try{await navigator.clipboard.writeText(t);toast("Copied")}catch(_){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();toast(ok?"Copied":"Copy was blocked here; select the text manually")}break}
  case"fb":{const m=conv().msgs[+el.dataset.i];m.fb=m.fb==el.dataset.v?null:el.dataset.v;save();render();break}
- case"openconv":{ // CACHE READ: open the in-memory/local copy immediately; no network request is made for chat history.
- const cached=conversationCache.get(+id);if(cached){const at=S.convs.findIndex(c=>c.id===+id);if(at>=0)S.convs[at]=cached;else S.convs.push(cached)}else{try{const local=localStorage.getItem("pdfassist:thread:"+id);if(local){const c=JSON.parse(local),at=S.convs.findIndex(x=>x.id===+id);if(at>=0)S.convs[at]=c;else S.convs.push(c);conversationCache.set(c.id,c)}}catch(e){}}
- S.cur=+id;$("#gs").value="";$("#gsr").innerHTML="";T.page="chat";save();go("chat");break}
+ case"openconv":{
+ // Open the exact conversation shown in the list. Keep its original ID type so
+ // chatView's active-conversation lookup always matches, including older saved chats.
+ let target=S.convs.find(c=>String(c.id)===String(id)&&!c.del);
+ if(!target){
+  target=conversationCache.get(id)||conversationCache.get(+id)||null;
+  if(!target){try{const local=localStorage.getItem("pdfassist:thread:"+id);if(local)target=JSON.parse(local)}catch(e){}}
+  if(target&&!target.del)S.convs.push(target);
+ }
+ if(!target||target.del){toast("This conversation could not be found. Refresh the page and try again.");break}
+ conversationCache.set(target.id,JSON.parse(JSON.stringify(target)));
+ S.cur=target.id;$("#gs").value="";$("#gsr").innerHTML="";T.page="chat";save();go("chat");break}
  case"delconv":byId(S.convs,id).del=1;save();render();break;
  case"rnconv":{byId(S.convs,id).title=$("#cn"+id).value||"Untitled";save();render();break}
  case"process":{const f=$("#fu").files;if(!f.length){toast("Choose at least one PDF first");break}const fl=[...f];$("#fu").value="";await processFiles(fl);toast("Done. See My Documents");break}
