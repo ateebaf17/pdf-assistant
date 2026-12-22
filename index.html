@@ -184,7 +184,7 @@ async function ask(text){
  c.updated=Date.now();cacheConversation(c);save();render();
  const pending=c.msgs[c.msgs.length-1];
  try{
-  const base=(S.settings.backendUrl||API_BASE).trim().replace(/\\/+$/,"");
+  const base=(S.settings.backendUrl||API_BASE).trim().replace(/\/+$/,"");
   const ids=scopeIds();
   const remote=base&&S.docs.filter(d=>ids.includes(d.id)&&d.backendId);
   if(remote.length){
@@ -192,8 +192,7 @@ async function ask(text){
    const payload={document_ids:remote.map(d=>d.backendId),question:text,history,conversation_id:String(c.id),top_k:Math.min(Math.max(S.settings.topk,4),8)};
    let response=await fetch(base+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
    // Render keeps uploaded document indexes in memory. If the free service restarted,
-   // restore the PDF(s) and retry. IMPORTANT: replace the original response with the retry
-   // response so we never parse the stale 404 body after a successful retry.
+   // restore the PDF(s) and retry. Use the retry response, not the stale 404 response.
    if(response.status===404){
     let detail="";
     try{detail=(await response.clone().json()).detail||""}catch(_){}
@@ -210,7 +209,8 @@ async function ask(text){
       d.backendId=uploaded.document_id;d.backendStatus="connected";
      }
      save();
-     response=await fetch(base+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload={...payload,document_ids:remote.map(d=>d.backendId)})});
+     payload.document_ids=remote.map(d=>d.backendId);
+     response=await fetch(base+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     }
    }
    if(!response.ok){let detail="HTTP "+response.status;try{detail=(await response.json()).detail||detail}catch(_){}throw new Error(detail)}
@@ -219,8 +219,8 @@ async function ask(text){
    if(!answerText)throw new Error("The AI server returned an empty answer. Please try again; the assistant will use the PDF text fallback.");
    const hits=(data.sources||[]).map(h=>({doc:h.filename,page:h.page,text:h.text,relevance:h.relevance}));
    const pages=data.cited_pages||[];
-   if(data.mode==="ai")Object.assign(pending,{text:answerText,html:md(answerText.replace(/^\\s*[*•]\\s+/gm,"- "))+"<div class=\\"muted\\" style=\\"margin-top:6px\\">AI answer based on your PDF"+(pages.length?" · page"+(pages.length>1?"s ":" ")+pages.join(", "):"")+"</div>",hits,query:text,backend:true});
-   else if(data.mode==="fallback")Object.assign(pending,{text:answerText,html:"<div>"+esc(answerText)+"</div><div class=\\"muted\\" style=\\"margin-top:6px\\">AI model unavailable ("+esc(data.ai_error||"error")+") · showing the closest passage from your PDF instead</div>",hits,query:text,backend:true});
+   if(data.mode==="ai")Object.assign(pending,{text:answerText,html:md(answerText.replace(/^\s*[*•]\s+/gm,"- "))+'<div class="muted" style="margin-top:6px">AI answer based on your PDF'+(pages.length?" · page"+(pages.length>1?"s ":" ")+pages.join(", "):"")+"</div>",hits,query:text,backend:true});
+   else if(data.mode==="fallback")Object.assign(pending,{text:answerText,html:"<div>"+esc(answerText)+'</div><div class="muted" style="margin-top:6px">AI model unavailable ('+esc(data.ai_error||"error")+") · showing the closest passage from your PDF instead</div>",hits,query:text,backend:true});
    else Object.assign(pending,{text:answerText,html:"<p>"+esc(answerText)+"</p>",hits,query:text,backend:true});
   }else Object.assign(pending,answer(text,c));
  }catch(err){
