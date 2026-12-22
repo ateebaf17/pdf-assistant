@@ -392,7 +392,7 @@ $("#scrim").onclick=()=>{T.open=false;$("#app").classList.add("closed")};
  if(!S.convs.length){const meta=JSON.parse(localStorage.getItem("pdfassist:sidebar")||"null");if(meta&&Array.isArray(meta.threads)){for(const t of meta.threads){try{const raw=localStorage.getItem("pdfassist:thread:"+t.id);if(raw)S.convs.push(JSON.parse(raw))}catch(e){}}S.cur=meta.cur||S.cur;}}
  S.convs.forEach(c=>conversationCache.set(c.id,c));if(S.activePage)T.page=S.activePage;
  }catch(e){}
- for(const d of S.docs)if(d.status=="processing")d.status="failed: interrupted";for(const c of S.convs)for(const m of c.msgs||[])if(m.pending){m.pending=false;m.text="The response was interrupted by a page refresh. Please resend your question.";m.html="<p>The response was interrupted by a page refresh. Please resend your question.</p>"}render()})();
+ for(const d of S.docs)if(d.status=="processing")d.status="failed: interrupted";for(const c of S.convs)for(const m of c.msgs||[])if(m.pending){m.pending=false;m.text="The response was interrupted by a page refresh. Please resend your question.";m.html="<p>The response was interrupted by a page refresh. Please resend your question.</p>"}const emptyNew=S.convs.filter(c=>!c.del&&(!c.msgs||!c.msgs.some(m=>m.text&&!m.pending))&&["new chat","new conversation"].includes((c.title||"").trim().toLowerCase()));for(const c of emptyNew){c.del=1;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}}if(emptyNew.length)save();render()})();
 </script>
 </body>
 </html>
