@@ -36,6 +36,14 @@ app = FastAPI(
     version="1.1.0",
 )
 
+@app.middleware("http")
+async def prevent_private_api_response_caching(request: Request, call_next):
+    """Avoid storing private PDF/chat responses in shared browser or proxy caches."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
