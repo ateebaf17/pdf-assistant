@@ -245,7 +245,7 @@ function toolsView(){const rd=ready();if(!rd.length)return`<div class="wrap"><di
   out+=`<div class="row"><button class="btn" data-a="dlg" data-f="md">${ic("dl")}Download .md</button><button class="btn" data-a="dlg" data-f="txt">${ic("dl")}Download .txt</button><button class="btn p" data-a="savegen">${ic("edit")}Save to Created Documents</button></div>`}
  return`<div class="wrap"><div class="card"><h2>AI Study Hub</h2><p class="muted">Chat with your PDF or create study material from selected documents.</p><div class="starter-grid"><button class="btn" data-a="nav" data-k="ai-chat">AI Chatbot — ask questions</button><button class="btn" data-a="nav" data-k="ai-summary">AI PDF Summariser</button><button class="btn" data-a="nav" data-k="ai-explain">Topic Explanation</button><button class="btn" data-a="nav" data-k="ai-extract">Information Extractor</button><button class="btn" data-a="nav" data-k="ai-find">Find in PDF</button></div></div><div class="card"><h3>Study tools</h3><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">${KINDS.map(k=>`<button class="btn ${selected===k?"p":""}" data-a="pickkind" data-k="${esc(k)}" style="min-height:48px;text-align:left">${esc(k)}</button>`).join("")}</div><input type="hidden" id="tk" value="${esc(selected)}"><div class="row" style="margin-top:14px"><input type="number" id="tn" value="8" min="3" max="20" style="width:80px" aria-label="Number of items"><input type="text" id="tt" class="grow" placeholder="Topic (for Topic explanation)"><button class="btn p" data-a="gen">Generate ${esc(selected)}</button></div><div class="muted">Select a PDF above, choose a tool, then generate. Review material before relying on it.</div><div class="muted">Selected PDFs</div><div class="chips">${rd.map((d,i)=>`<label class="chip"><input type="checkbox" class="td" value="${d.id}" ${i==0?"checked":""}>${esc(d.name)}</label>`).join("")}</div></div>${out}</div>`}
 function settingsView(){const s=S.settings,b=(k,v,l)=>`<button class="btn ${String(s[k])==String(v)?"on":""}" data-a="set" data-k="${k}" data-v="${v}">${l}</button>`;
- return`<div class="wrap"><div class="card"><h4>Appearance</h4><div class="row">Theme ${b("theme","light","Light")}${b("theme","dark","Dark")}</div><div class="row">Font size ${b("font","S","Small")}${b("font","M","Medium")}${b("font","L","Large")}</div></div>
+ return`<div class="wrap"><div class="card"><h4>Profile information (stored on this device)</h4><div class="row"><input id="profile-name" type="text" placeholder="Display name" value="${esc(s.profileName||"")}"><input id="profile-email" type="text" placeholder="Email (optional)" value="${esc(s.profileEmail||"")}"><button class="btn p" data-a="saveprofile">Save profile</button></div><p class="muted">Local profile only — no account, password or sign-in is required.</p></div><div class="card"><h4>Appearance</h4><div class="row">Theme ${b("theme","light","Light")}${b("theme","dark","Dark")}</div><div class="row">Font size ${b("font","S","Small")}${b("font","M","Medium")}${b("font","L","Large")}</div></div>
  <div class="card"><h4>Chat preferences</h4><div class="row">Passages retrieved ${[2,3,5,8].map(n=>b("topk",n,n)).join("")}</div><div class="row">Show sources under answers ${b("showsrc",true,"On")}${b("showsrc",false,"Off")}</div></div>
  <div class="card"><h4>Document and data management</h4><div class="row"><button class="btn" data-a="clearall">${T.confirm?"Click again to confirm":"Clear all chat history"}</button><button class="btn" data-a="emptytrash">Empty trash</button></div><p class="muted">Your documents and conversations are stored in this browser. No account or sign-in is required.</p></div></div>`}
 function trashView(){const d=S.docs.filter(x=>x.del),c=S.created.filter(x=>x.del),v=S.convs.filter(x=>x.del);if(!d.length&&!c.length&&!v.length)return`<div class="wrap"><div class="card muted">Trash is empty.</div></div>`;
@@ -289,7 +289,8 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"deletethread":{const c=byId(S.convs,id);if(confirm("Delete this chat?")){c.del=1;if(S.cur===c.id)S.cur=null;conversationCache.delete(c.id);try{localStorage.removeItem("pdfassist:thread:"+c.id)}catch(e){}save();if(!S.cur)newConv();render()}break}
  case"nav":if(el.dataset.k=="ai-chat"){if(!S.cur)newConv();go("chat")}else go(el.dataset.k);break;
  case"runai":{const kind=el.dataset.k,topic=$("#aitopic")?$("#aitopic").value.trim():"";if(!ready().length){toast("Upload and process a PDF first");break}if((kind==="ai-explain"||kind==="ai-find")&&!topic){toast("Enter a topic or phrase first");break}if(!S.cur)newConv();go("chat");ask(AI_PROMPTS[kind](topic));break}
- case"starter":ask(el.dataset.q);break;\n case"send":{const i=$("#ci"),t=i.value.trim();if(t){i.value="";i.style.height="auto";ask(t)}break}
+ case"starter":ask(el.dataset.q);break;
+ case"send":{const i=$("#ci"),t=i.value.trim();if(t){i.value="";i.style.height="auto";ask(t)}break}
  case"follow":ask(el.dataset.q);break;
  case"scope":{const n=+id;T.off.has(n)?T.off.delete(n):T.off.add(n);break}
  case"clearchat":{const c=conv();c.msgs=[];c.title="New conversation";save();render();break}
@@ -326,6 +327,7 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
  case"emptytrash":S.docs.filter(d=>d.del).forEach(d=>{DB.del("pdf"+d.id);delete BL[d.id]});["docs","created","convs"].forEach(k=>S[k]=S[k].filter(x=>!x.del));save();render();toast("Trash emptied");break;
  case"clearall":if(!T.confirm){T.confirm=true;render();break}S.convs=[];S.cur=null;T.confirm=false;save();render();toast("Chat history cleared");break;
 
+ case"saveprofile":S.settings.profileName=$("#profile-name").value.trim();S.settings.profileEmail=$("#profile-email").value.trim();save();toast("Profile saved on this device");render();break;
  case"set":{const k=el.dataset.k,v=el.dataset.v;S.settings[k]=(k=="topk")?+v:(k=="showsrc")?v=="true":v;save();render();break}}});
 document.addEventListener("change",e=>{if(e.target.dataset.a=="scope"){const n=+e.target.dataset.id;e.target.checked?T.off.delete(n):T.off.add(n)}});
 document.addEventListener("keydown",e=>{if(e.target.id=="ci"&&e.key=="Enter"&&!e.shiftKey){e.preventDefault();const t=e.target.value.trim();if(t){e.target.value="";e.target.style.height="auto";ask(t)}}});
@@ -333,7 +335,13 @@ document.addEventListener("input",e=>{if(e.target.id==="ci"){e.target.style.heig
 document.addEventListener("input",e=>{const i=e.target.id;if(i=="gs")gsearch(e.target.value);else if(i=="dq")filterDocs(e.target.value);else if(i=="cq")$("#cl").innerHTML=convRows(e.target.value);else if(i=="hq")$("#hl").innerHTML=histRows(e.target.value)});
 $("#burger").onclick=()=>{T.open=!T.open;$("#app").classList.toggle("closed",!T.open)};
 $("#scrim").onclick=()=>{T.open=false;$("#app").classList.add("closed")};
-(async()=>{try{const s=await DB.get("state");if(s){S=Object.assign(S,s);S.settings=Object.assign({theme:"light",font:"M",topk:3,showsrc:true,backendUrl:""},s.settings||{})}}catch(e){}
+(async()=>{try{
+ // CACHE READ: restore conversations, documents, settings and the active chat from IndexedDB before first render.
+ const stored=await DB.get("state");if(stored){S=Object.assign(S,stored);S.settings=Object.assign({theme:"light",font:"M",topk:3,showsrc:true,backendUrl:API_BASE,profileName:"",profileEmail:""},stored.settings||{});}
+ // CACHE READ: local thread snapshots are a recovery fallback if the main IndexedDB state is unavailable.
+ if(!S.convs.length){const meta=JSON.parse(localStorage.getItem("pdfassist:sidebar")||"null");if(meta&&Array.isArray(meta.threads)){for(const t of meta.threads){try{const raw=localStorage.getItem("pdfassist:thread:"+t.id);if(raw)S.convs.push(JSON.parse(raw))}catch(e){}}S.cur=meta.cur||S.cur;}}
+ S.convs.forEach(c=>conversationCache.set(c.id,c));if(S.activePage)T.page=S.activePage;
+ }catch(e){}
  for(const d of S.docs)if(d.status=="processing")d.status="failed: interrupted";render()})();
 </script>
 </body>
