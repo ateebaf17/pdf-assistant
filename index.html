@@ -84,67 +84,51 @@ details summary{cursor:pointer}
 h3,h4,h5{margin:.7em 0 .3em}
 .bad{color:#c0392b}.ok{color:#1b8a4b}
 
-/* ===== DISTINCTIVE EDITORIAL UI REFRESH ===== */
-:root{--bg:#f4f3ee;--card:#fffefa;--text:#171b2c;--muted:#747789;--line:#e5e4dc;--accent:#5146e5;--accent-t:#fff;--soft:#eeedff;--mark:#d9d6ff;--sb:#171b2c}
-:root[data-theme="dark"]{--bg:#111321;--card:#1b1e30;--text:#f4f3ff;--muted:#a5a7bd;--line:#30334a;--accent:#a49bff;--accent-t:#17152f;--soft:#292744;--mark:#5146a5;--sb:#17192a}
+/* ===== BURGUNDY EDITORIAL THEME ===== */
+:root{--bg:#f7f1f2;--card:#fffafb;--text:#32151f;--muted:#896d76;--line:#ead8de;--accent:#800020;--accent-t:#fff;--soft:#f5e5ea;--mark:#e9c2cd;--sb:#3b101f}
+:root[data-theme="dark"]{--bg:#190b11;--card:#28121c;--text:#f8eaf0;--muted:#c4a3ae;--line:#4c2935;--accent:#c45a78;--accent-t:#fff;--soft:#3a1d29;--mark:#713449;--sb:#210b13}
 body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.012em;background:var(--bg)}
-.app{background:var(--bg)}
-.sb{background:var(--sb);border:0;color:#f7f7ff;width:276px;padding:10px 9px}
+.app,.main{background:var(--bg)}
+.sb{background:var(--sb);border:0;color:#fff5f7;width:276px;padding:10px 9px}
 .brand{color:#fff;padding:20px 17px 16px;font-size:1.12rem;letter-spacing:-.04em}
-.sb-primary{margin:8px 10px 14px;width:calc(100% - 20px);border-radius:13px!important;min-height:46px;background:#b7f36b!important;color:#171b2c!important;border:0!important;font-weight:800;box-shadow:0 8px 24px #b7f36b20}
+.sb-primary{margin:8px 10px 14px;width:calc(100% - 20px);border-radius:13px!important;min-height:46px;background:#d9a0ae!important;color:#35101d!important;border:0!important;font-weight:800;box-shadow:0 8px 24px #d9a0ae25}
 .thread-list{padding:6px 9px 12px;max-height:34vh}
-.thread-group{display:block;color:#898ba5;font-size:.68rem;text-transform:uppercase;letter-spacing:.13em;padding:13px 10px 5px}
-.thread-row{color:#e7e7f3;padding:3px 5px}
-.thread-row.active{background:#30334b}
-.thread-open{color:inherit;font-size:.88rem}
-.thread-actions button{color:#c9c9dc}
-.sb-links{border-top:1px solid #ffffff18;padding:12px 8px}
-.sb-links button{color:#c9cadd;border-radius:11px;padding:11px 12px;margin:3px 0;font-size:.91rem}
-.sb-links button:hover{background:#ffffff12;color:#fff}
-.sb-links button.on{background:#5146e5;color:white;box-shadow:0 7px 20px #5146e540}
-.main{background:var(--bg)}
-.top{background:var(--bg);border:0;padding:17px 24px}
-.top h1{font-weight:750;letter-spacing:-.04em;font-size:1.2rem}
-.burger{border:0;background:var(--card);box-shadow:0 2px 12px #171b2c0d;border-radius:12px}
-.view{padding:24px clamp(16px,3vw,42px) 42px}
-.wrap{max-width:1080px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:21px;margin-bottom:16px;box-shadow:0 5px 22px #20213a08}
-.card h2,.card h3{letter-spacing:-.04em;color:var(--text)}
-.card h2{font-size:1.55rem}.card h3{font-size:1.08rem}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:11px;padding:9px 14px;font-weight:650;transition:transform .18s,box-shadow .18s,background .18s}
-.btn:hover{background:var(--soft);transform:translateY(-1px)}
-.btn.p{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 7px 18px #5146e52b}
-input[type=text],input[type=number],select,.inp textarea{border-color:var(--line);border-radius:12px;background:var(--card)}
+.thread-group{display:block;color:#c39aa7;font-size:.68rem;text-transform:uppercase;letter-spacing:.13em;padding:13px 10px 5px}
+.thread-row{color:#f6e9ed;padding:3px 5px}.thread-row.active{background:#592538}.thread-open{color:inherit;font-size:.88rem}.thread-actions button{color:#e0c3cc}
+.sb-links{border-top:1px solid #ffffff20;padding:12px 8px}
+.sb-links button{color:#e7cbd3;border-radius:11px;padding:11px 12px;margin:3px 0;font-size:.91rem}
+.sb-links button:hover{background:#ffffff12;color:#fff}.sb-links button.on{background:#7f2945;color:white;box-shadow:0 7px 20px #17070d55}
+.top{background:var(--bg);border:0;padding:17px 24px}.top h1{font-weight:750;letter-spacing:-.04em;font-size:1.2rem}
+.burger{border:1px solid var(--line);background:var(--card);box-shadow:0 2px 12px #32151f0d;border-radius:12px}
+.view{padding:24px clamp(16px,3vw,42px) 42px}.wrap{max-width:1080px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:21px;margin-bottom:16px;box-shadow:0 5px 22px #32151f08}
+.card h2,.card h3{letter-spacing:-.04em;color:var(--text)}.card h2{font-size:1.55rem}.card h3{font-size:1.08rem}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:11px;padding:9px 14px;font-weight:650;transition:transform .18s,box-shadow .18s,background .18s}
+.btn:hover{background:var(--soft);transform:translateY(-1px)}.btn.p{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 7px 18px #8000202b}
+input[type=text],input[type=number],select,.inp textarea{border-color:var(--line);border-radius:12px;background:var(--card);color:var(--text)}
 .chip{border-radius:10px;background:var(--soft);border:1px solid transparent;padding:6px 11px}
-.bub{border-radius:18px;padding:13px 16px;box-shadow:0 3px 15px #171b2c08}
-.u .bub{background:#5146e5;border-color:#5146e5}
-.inp{padding:12px 0 4px}
-.inp textarea{box-shadow:0 5px 24px #171b2c0c}
-.landing-page{background:radial-gradient(circle at 80% 18%,#dcd9ff 0,transparent 28%),radial-gradient(circle at 12% 80%,#dff7c6 0,transparent 24%),#f4f3ee;padding:30px 26px}
-.landing-brand{color:#171b2c}
-.landing-menu{border:0;background:#171b2c;color:#fff;border-radius:12px;padding:11px 16px}
-.landing-hero{max-width:800px}
-.landing-kicker{display:inline-block;background:#e8e6ff;color:#5146e5;padding:7px 12px;border-radius:99px;letter-spacing:.12em}
-.landing-hero h1{font-size:clamp(2.8rem,7vw,5.3rem);letter-spacing:-.075em;line-height:.99;color:#171b2c}
-.landing-hero>p{font-size:1.12rem;color:#666a7d;line-height:1.7}
-.landing-upload{border:1px solid #e4e2f1;border-radius:24px;padding:24px;box-shadow:0 22px 70px #24204a16}
-.landing-upload .btn{min-height:48px}
-.landing-foot{color:#73758a}
-.home-hero{position:relative;overflow:hidden;background:#171b2c;color:#fff;border:0;min-height:220px;padding:30px 32px;display:flex;align-items:center}
-.home-hero:after{content:"";position:absolute;width:290px;height:290px;border-radius:50%;right:6%;top:-110px;background:linear-gradient(135deg,#9e94ff,#b7f36b);opacity:.95;filter:blur(1px)}
+.bub{border-radius:18px;padding:13px 16px;box-shadow:0 3px 15px #32151f08}.u .bub{background:#800020;border-color:#800020}
+.inp{padding:12px 0 4px}.inp textarea{box-shadow:0 5px 24px #32151f0c}
+.landing-page{background:radial-gradient(circle at 80% 18%,#f0d5dd 0,transparent 28%),radial-gradient(circle at 12% 80%,#ead2d9 0,transparent 24%),#f7f1f2;padding:30px 26px}
+.landing-brand{color:#4a1728}.landing-menu{border:0;background:#4a1728;color:#fff;border-radius:12px;padding:11px 16px}
+.landing-hero{max-width:800px}.landing-kicker{display:inline-block;background:#f0dce2;color:#800020;padding:7px 12px;border-radius:99px;letter-spacing:.12em}
+.landing-hero h1{font-size:clamp(2.8rem,7vw,5.3rem);letter-spacing:-.075em;line-height:.99;color:#35121f}
+.landing-hero>p{font-size:1.12rem;color:#806b73;line-height:1.7}
+.landing-upload{border:1px solid #ead8de;border-radius:24px;padding:24px;box-shadow:0 22px 70px #4a172816}.landing-upload .btn{min-height:48px}
+.landing-foot{color:#806b73}
+.home-hero{position:relative;overflow:hidden;background:#2b101b;color:#fff;border:0;min-height:220px;padding:30px 32px;display:flex;align-items:center}
+.home-hero:after{content:"";position:absolute;width:290px;height:290px;border-radius:50%;right:6%;top:-110px;background:linear-gradient(135deg,#b86b82,#e9c2a7);opacity:.96;filter:blur(1px)}
 .home-hero:before{content:"";position:absolute;width:190px;height:190px;border:1px solid #ffffff35;border-radius:50%;right:13%;top:20px;z-index:1}
 .home-hero-content{position:relative;z-index:2;max-width:620px}
 .home-hero h2{font-size:clamp(1.8rem,4vw,2.8rem);line-height:1.06;letter-spacing:-.06em;margin:7px 0 12px;color:#fff}
-.home-hero p{color:#c5c7d8;max-width:530px}
-.home-eyebrow{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:#b7f36b;font-weight:800}
-.home-hero .btn:not(.p){background:#ffffff14;color:#fff;border-color:#ffffff30}
-.home-hero .btn.p{background:#b7f36b;color:#171b2c;border-color:#b7f36b;box-shadow:none}
-.stat-card{position:relative;overflow:hidden;min-height:118px}
-.stat-card strong{display:block;font-size:2.25rem;line-height:1.1;letter-spacing:-.07em;color:var(--text)}
-.stat-card span{color:var(--muted);font-size:.83rem;font-weight:650}
-.stat-dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:#b7f36b;margin-right:6px}
+.home-hero p{color:#e1cbd2;max-width:530px}.home-eyebrow{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:#e9b8c6;font-weight:800}
+.home-hero .btn:not(.p){background:#ffffff14;color:#fff;border-color:#ffffff30}.home-hero .btn.p{background:#d9a0ae;color:#35101d;border-color:#d9a0ae;box-shadow:none}
+.stat-card{position:relative;overflow:hidden;min-height:118px}.stat-card strong{display:block;font-size:2.25rem;line-height:1.1;letter-spacing:-.07em;color:var(--text)}
+.stat-card span{color:var(--muted);font-size:.83rem;font-weight:650}.stat-dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:#b86b82;margin-right:6px}
 .section-kicker{font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:800}
-@media(max-width:768px){.sb{background:#171b2c}.view{padding:15px}.home-hero{padding:24px;min-height:250px}.home-hero:after{right:-120px;top:100px;width:220px;height:220px}.home-hero:before{display:none}.card{padding:17px;border-radius:17px}.landing-page{padding:22px 16px}.landing-hero{padding:36px 0}.landing-hero h1{font-size:2.75rem}}
+.starter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grow{flex:1;min-width:0}
+@media(max-width:768px){.sb{background:#3b101f}.view{padding:15px}.home-hero{padding:24px;min-height:250px}.home-hero:after{right:-120px;top:100px;width:220px;height:220px}.home-hero:before{display:none}.card{padding:17px;border-radius:17px}.landing-page{padding:22px 16px}.landing-hero{padding:36px 0}.landing-hero h1{font-size:2.75rem}.starter-grid{grid-template-columns:1fr}}
+
 
 </style>
 </head>
@@ -337,7 +321,7 @@ function docsView(){const rows=S.docs.filter(d=>!d.del&&(T.docFilter!=="saved"||
 function filterDocs(q){q=q.toLowerCase();const r=S.docs.filter(d=>!d.del&&(T.docFilter!=="saved"||d.saved)&&(d.name.toLowerCase().includes(q)||d.pages.some(p=>p.toLowerCase().includes(q))));$("#dl").innerHTML=docs(r,q)}
 
 /* ---------- views ---------- */
-const NAV_GROUPS=[["",[["home","Home","book"],["tools","AI Study Hub","chat"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["favourites","Favourites","star"],["created","Created Documents","edit"],["settings","Settings & Profile","set"]]]];
+const NAV_GROUPS=[["",[["overview","Overview","book"],["home","Dashboard","book"],["tools","AI Study Hub","chat"],["upload","Upload PDF","upload"],["documents","My Documents","file"],["favourites","Favourites","star"],["created","Created Documents","edit"],["settings","Settings & Profile","set"]]]];
 const convRows=q=>{q=(q||"").toLowerCase();const r=S.convs.filter(c=>!c.del&&c.msgs&&c.msgs.some(m=>m.text&&!m.pending)&&(c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||"").toLowerCase().includes(q)))).sort((a,b)=>b.updated-a.updated);
  return r.length?r.map(c=>`<div class="card"><div class="row"><b class="grow">${esc(c.title)}</b><span class="muted">${stamp(c.updated)} · ${c.msgs.length} messages</span></div><div class="row"><button class="btn p" data-a="openconv" data-id="${c.id}">Open</button><button class="btn" data-a="delconv" data-id="${c.id}">${ic("trash")}Delete</button><input type="text" id="cn${c.id}" value="${esc(c.title)}"><button class="btn" data-a="rnconv" data-id="${c.id}">Rename</button></div></div>`).join(""):`<div class="card muted">No conversations found.</div>`};
 const histRows=q=>{q=(q||"").toLowerCase();const r=[];S.convs.filter(c=>!c.del).forEach(c=>c.msgs.forEach(m=>{if(m.text&&m.text.toLowerCase().includes(q))r.push({c,m})}));
@@ -358,10 +342,11 @@ function trashView(){const d=S.docs.filter(x=>x.del),c=S.created.filter(x=>x.del
  const row=(t,k,id,n)=>`<div class="card row"><span class="grow">${t}: ${esc(n)}</span><button class="btn" data-a="restore" data-k="${k}" data-id="${id}">Restore</button><button class="btn" data-a="purge" data-k="${k}" data-id="${id}">Delete forever</button></div>`;
  return`<div class="wrap">${d.map(x=>row("Document","docs",x.id,x.name)).join("")}${c.map(x=>row("Created","created",x.id,x.title)).join("")}${v.map(x=>row("Conversation","convs",x.id,x.title)).join("")}<button class="btn p" data-a="emptytrash">Empty trash</button></div>`}
 function landingView(){return `<div class="landing-page"><div class="landing-brand"><span>📄 Local PDF Assistant</span><button class="landing-menu" data-a="landingmenu" aria-label="Open navigation">☰ Menu</button></div><main class="landing-hero"><div class="landing-kicker">YOUR SMART PDF STUDY COMPANION</div><h1>Make learning from PDFs easier.</h1><p>Local PDF Assistant helps you understand, explore and study your PDF documents with AI-powered answers, summaries and study tools.</p><div class="landing-upload"><label for="fu">Upload your PDF to get started</label><input type="file" id="fu" accept="application/pdf" multiple><button class="btn p" data-a="process">Upload PDF</button><small>Choose one or more PDF files to begin.</small></div></main><div class="landing-foot">Read smarter. Learn better.</div></div>`}
+function overviewView(){return `<div class="wrap"><section class="card home-hero"><div class="home-hero-content"><div class="home-eyebrow">YOUR PERSONAL STUDY WORKSPACE</div><h2>Turn your PDFs into<br>your next big idea.</h2><p>Ask smarter questions, uncover key concepts and build study material from the documents you already have.</p><div class="row"><button class="btn p" data-a="nav" data-k="upload">＋ Add a PDF</button><button class="btn" data-a="nav" data-k="tools">Explore study tools ↗</button></div></div></section></div>`}
 function homeView(){const ds=ready().slice().sort((a,b)=>(b.opened||0)-(a.opened||0)).slice(0,4),cs=S.convs.filter(c=>!c.del&&c.msgs&&c.msgs.some(m=>m.text&&!m.pending)).slice().sort((a,b)=>b.updated-a.updated).slice(0,4);return `<div class="wrap"><section class="card home-hero"><div class="home-hero-content"><div class="home-eyebrow">YOUR PERSONAL STUDY WORKSPACE</div><h2>Turn your PDFs into<br>your next big idea.</h2><p>Ask smarter questions, uncover key concepts and build study material from the documents you already have.</p><div class="row"><button class="btn p" data-a="nav" data-k="upload">＋ Add a PDF</button><button class="btn" data-a="nav" data-k="tools">Explore study tools ↗</button></div></div></section><div class="row"><div class="card grow stat-card"><span><i class="stat-dot"></i>LIBRARY</span><strong>${ready().length}</strong><span>Ready documents</span></div><div class="card grow stat-card"><span><i class="stat-dot" style="background:#9e94ff"></i>YOUR THINKING</span><strong>${cs.length}</strong><span>Conversations</span></div><div class="card grow stat-card"><span><i class="stat-dot" style="background:#ffb86b"></i>OUTPUTS</span><strong>${S.created.filter(c=>!c.del).length}</strong><span>Created study files</span></div></div><section class="card"><div class="section-kicker">START HERE</div><h3>What do you want to work on?</h3><div class="starter-grid"><button class="btn" data-a="nav" data-k="ai-chat">✳ Ask your PDF a question</button><button class="btn" data-a="nav" data-k="ai-summary">▤ Build a clear summary</button><button class="btn" data-a="nav" data-k="tools">✎ Create exam material</button><button class="btn" data-a="nav" data-k="documents">▧ Browse your library</button></div></section><div class="row" style="align-items:stretch"><section class="card grow"><div class="row"><div class="grow"><div class="section-kicker">YOUR LIBRARY</div><h3>Recently opened PDFs</h3></div><button class="btn" data-a="nav" data-k="documents">View all ↗</button></div>${ds.length?ds.map(d=>`<div class="row" style="padding:9px 0;border-top:1px solid var(--line)"><span style="font-size:1.3rem">▤</span><span class="grow"><b>${esc(d.name)}</b><br><small class="muted">${d.pages.length} pages</small></span><button class="btn" data-a="pv" data-id="${d.id}">Preview</button></div>`).join(""):'<p class="muted">Your PDF library is ready when you are. Add your first document to begin.</p>'}</section><section class="card grow"><div class="row"><div class="grow"><div class="section-kicker">PICK UP WHERE YOU LEFT OFF</div><h3>Recent conversations</h3></div><button class="btn" data-a="nav" data-k="conversations">View all ↗</button></div>${cs.length?cs.map(c=>`<div class="row" style="padding:9px 0;border-top:1px solid var(--line)"><span style="font-size:1.2rem">◌</span><span class="grow"><b>${esc(c.title)}</b><br><small class="muted">${stamp(c.updated)}</small></span><button class="btn" data-a="openconv" data-id="${c.id}">Open</button></div>`).join(""):'<p class="muted">Your conversations will appear here after you start chatting.</p>'}</section></div></div>`}
 const AI_PROMPTS={"ai-summary":(topic)=>"Create a clear, well-structured summary of the selected PDF. Include the main ideas, important details and page references. Do not invent information.","ai-explain":(topic)=>"Explain the following topic using the selected PDF as the primary source: "+topic+". Explain it simply, define key terms, and cite relevant pages. If the PDF does not cover it, say so clearly.","ai-extract":(topic)=>"Extract the important information from the selected PDF. Organise it into headings, key facts, names, dates, definitions and lists where relevant. Do not guess missing information.","ai-find":(topic)=>"Find information about this phrase or topic in the selected PDF: "+topic+". Show the most relevant details and page references. If nothing relevant is found, say so."};
 function aiToolView(kind){const labels={"ai-summary":"PDF Summariser","ai-explain":"Topic Explanation","ai-extract":"Information Extractor","ai-find":"Find in PDF"};const needsTopic=kind==="ai-explain"||kind==="ai-find";const uploaded=ready();if(!Array.isArray(T.aiDocs)||!T.aiDocs.length||!T.aiDocs.some(id=>uploaded.some(d=>d.id===id)))T.aiDocs=uploaded.length?[uploaded[0].id]:[];return `<div class="wrap"><div class="card"><h2>${labels[kind]}</h2><p class="muted">Choose which PDF this tool should use. Only selected PDFs will be sent to the AI.</p>${uploaded.length?`<div class="chips" style="margin:10px 0">${uploaded.map(d=>`<label class="chip"><input type="checkbox" data-a="aidoc" data-id="${d.id}" ${T.aiDocs.includes(d.id)?"checked":""}>${esc(d.name)}</label>`).join("")}</div>`:`<p class="muted">No processed PDF found. Upload and process a PDF to continue.</p>`}${needsTopic?`<label for="aitopic">What topic or phrase should I focus on?</label><input id="aitopic" type="text" style="width:100%;margin:8px 0" placeholder="Enter a topic or phrase">`:''}<div class="row">${uploaded.length?`<button class="btn p" data-a="runai" data-k="${kind}">Generate answer</button>`:`<button class="btn p" data-a="nav" data-k="upload">Upload a PDF</button>`}</div><p class="muted">Responses are based only on the PDF files you select above.</p></div></div>`;}
-const VIEWS={landing:["Welcome",landingView],home:["Dashboard",homeView],chat:["Chat",chatView],"ai-summary":["PDF Summariser",()=>aiToolView("ai-summary")],"ai-explain":["Topic Explanation",()=>aiToolView("ai-explain")],"ai-extract":["Information Extractor",()=>aiToolView("ai-extract")],"ai-find":["Find in PDF",()=>aiToolView("ai-find")],conversations:["Conversations",()=>`<div class="wrap"><input type="text" id="cq" style="width:100%;margin-bottom:10px" placeholder="Search conversations"><div id="cl">${convRows("")}</div></div>`],
+const VIEWS={landing:["Welcome",landingView],overview:["Overview",overviewView],home:["Dashboard",homeView],chat:["Chat",chatView],"ai-summary":["PDF Summariser",()=>aiToolView("ai-summary")],"ai-explain":["Topic Explanation",()=>aiToolView("ai-explain")],"ai-extract":["Information Extractor",()=>aiToolView("ai-extract")],"ai-find":["Find in PDF",()=>aiToolView("ai-find")],conversations:["Conversations",()=>`<div class="wrap"><input type="text" id="cq" style="width:100%;margin-bottom:10px" placeholder="Search conversations"><div id="cl">${convRows("")}</div></div>`],
  history:["Chat History",()=>`<div class="wrap"><input type="text" id="hq" style="width:100%;margin-bottom:10px" placeholder="Search all messages"><div id="hl">${histRows("")}</div></div>`],
  upload:["Upload PDF",()=>`<div class="wrap"><div class="card"><p>Choose one or more PDF files. Text is extracted in your browser and the PDF is sent to the project AI service to enable AI-powered answers. Avoid uploading sensitive documents.</p><input type="file" id="fu" accept="application/pdf" multiple> <button class="btn p" data-a="process">Process documents</button></div>${S.docs.filter(d=>d.status=="processing"||d.status.startsWith("failed")).map(d=>`<div class="card">${esc(d.name)}: <span class="${d.status.startsWith("failed")?"bad":""}">${esc(d.status)}</span></div>`).join("")}</div>`],
  documents:["My Documents",docsView],saved:["Saved Documents",()=>`<div class="wrap">${docs(S.docs.filter(d=>!d.del&&d.saved))}</div>`],
