@@ -12,7 +12,7 @@ This backend adds genuine Python-based PDF processing and machine-learning retri
 - Keeps at most 10 indexed documents in memory so the demo process has a bounded document cache.
 - Includes automated API tests for health checks, uploads, retrieval, and validation.
 
-**Important:** This is an ML-powered retrieval API, not a generative chatbot. It does not call an LLM or invent answers. Scanned PDFs need OCR, which is not included. Uploaded files and indexes are held in memory and disappear when the server restarts. This is a development/demo backend, not production storage.
+**Important:** `/search` is retrieval only. The `/chat` endpoint (below) adds a Google Gemini model that writes answers from the retrieved passages. Scanned PDFs need OCR, which is not included. Uploaded files and indexes are held in memory and disappear when the server restarts. This is a development/demo backend, not production storage.
 
 ## Run locally (Windows PowerShell)
 
@@ -60,3 +60,23 @@ py -m pytest backend -q
 
 ## Hosting note
 GitHub Pages hosts static files only; it does not run this Python API. Deploy the backend to a Python-capable host before connecting it to the public website. CORS is allowlisted by default for the published GitHub Pages origin and common local development origins. Set `CORS_ORIGINS` to a comma-separated list of exact origins when deploying elsewhere. Replace in-memory storage with persistent, access-controlled storage before production.
+
+## AI chat (Gemini)
+`POST /chat` retrieves the best passages (same TF-IDF search as `/search`), sends only those passages plus the last few messages to Google Gemini, and returns a written answer with page references. If Gemini is unavailable (no key, free limit reached, timeout) it returns the closest passage with `"mode": "fallback"` instead of failing.
+
+Request:
+```json
+{"document_ids": ["paste-id-here"], "question": "What is data mining?",
+ "history": [{"role": "user", "text": "earlier question"}, {"role": "assistant", "text": "earlier answer"}]}
+```
+Response modes: `ai` (written answer), `fallback` (AI unavailable, closest passage, `ai_error` says why), `no_evidence` (nothing relevant found; Gemini is not called).
+
+### Setting up the key (never commit it)
+1. Create a free key at https://aistudio.google.com (Get API key).
+2. Copy `backend/.env.example` to `backend/.env` and paste your key. `.env` is listed in `.gitignore`, so Git ignores it.
+3. Start the API as usual. Check `http://127.0.0.1:8000/health`: `"ai_enabled": true` means the key was found.
+4. On Render, add `GEMINI_API_KEY` in the service's Environment settings instead of using a file.
+
+Settings: `GEMINI_MODEL` (model name from AI Studio), `CHAT_RATE_LIMIT_PER_MINUTE` (default 20), `GEMINI_TIMEOUT_SECONDS` (default 30).
+
+Privacy: on the free tier, Google may use prompts to improve its products, so do not upload private documents.

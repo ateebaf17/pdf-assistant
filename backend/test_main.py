@@ -28,7 +28,10 @@ def make_pdf(text: str) -> bytes:
 def test_health_endpoint():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "stored_documents": 0}
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["stored_documents"] == 0
+    assert isinstance(body["ai_enabled"], bool)
 
 
 def test_upload_and_search_pdf():

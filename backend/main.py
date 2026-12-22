@@ -3,20 +3,36 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-from typing import Dict, List
+from pathlib import Path
+from typing import Dict, List, Literal
 
 import fitz
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from . import gemini_client
+from .chat_service import (
+    SYSTEM_PROMPT,
+    RateLimiter,
+    best_sentence,
+    build_user_prompt,
+    cited_pages,
+    retrieval_query,
+    trim_history,
+)
+
+# Reads backend/.env on your own computer. On Render the values come from its dashboard.
+load_dotenv(Path(__file__).with_name(".env"))
+
 app = FastAPI(
     title="Local PDF Assistant API",
     description="PDF text extraction and ML-based semantic-style retrieval using TF-IDF cosine similarity.",
-    version="1.0.0",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -46,6 +62,21 @@ class SearchRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=10)
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    document_ids: List[str] = Field(min_length=1, max_length=5)
+    question: str = Field(min_length=2, max_length=1000)
+    history: List[ChatMessage] = Field(default_factory=list, max_length=20)
+    top_k: int = Field(default=5, ge=1, le=8)
+
+
+rate_limiter = RateLimiter()
+
+
 def split_into_chunks(text: str, page_number: int, chunk_size: int = 900) -> List[dict]:
     """Create overlapping, page-aware text chunks without splitting every sentence."""
     text = re.sub(r"\s+", " ", text).strip()
@@ -65,6 +96,27 @@ def split_into_chunks(text: str, page_number: int, chunk_size: int = 900) -> Lis
     return chunks
 
 
+def retrieve(document: dict, query: str, top_k: int) -> List[dict]:
+    """Return the best-matching passages of one document (TF-IDF cosine similarity)."""
+    query_vector = document["vectorizer"].transform([query])
+    scores = cosine_similarity(query_vector, document["matrix"]).ravel()
+    best_indices = np.argsort(scores)[::-1][:top_k]
+
+    results = []
+    for index in best_indices:
+        score = float(scores[index])
+        if score <= 0:
+            continue
+        chunk = document["chunks"][int(index)]
+        results.append({
+            "text": chunk["text"],
+            "page": chunk["page"],
+            "relevance": round(score, 4),
+            "filename": document["name"],
+        })
+    return results
+
+
 @app.get("/")
 def root():
     return {"message": "Local PDF Assistant API is running", "docs": "/docs"}
@@ -72,7 +124,7 @@ def root():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "stored_documents": len(DOCUMENTS)}
+    return {"status": "ok", "stored_documents": len(DOCUMENTS), "ai_enabled": gemini_client.ai_enabled()}
 
 
 @app.post("/documents")
@@ -138,22 +190,7 @@ def search_pdf(request: SearchRequest):
     if not document:
         raise HTTPException(status_code=404, detail="Document not found. Upload the PDF again after restarting the API.")
 
-    query_vector = document["vectorizer"].transform([request.question])
-    scores = cosine_similarity(query_vector, document["matrix"]).ravel()
-    best_indices = np.argsort(scores)[::-1][: request.top_k]
-
-    results = []
-    for index in best_indices:
-        score = float(scores[index])
-        if score <= 0:
-            continue
-        chunk = document["chunks"][int(index)]
-        results.append({
-            "text": chunk["text"],
-            "page": chunk["page"],
-            "relevance": round(score, 4),
-            "filename": document["name"],
-        })
+    results = retrieve(document, request.question, request.top_k)
 
     return {
         "question": request.question,
@@ -161,6 +198,54 @@ def search_pdf(request: SearchRequest):
         "answer_status": "evidence_found" if results else "no_matching_text",
         "note": "These are retrieved PDF passages, not an AI-generated answer. Check the cited page before relying on them.",
     }
+
+
+@app.post("/chat")
+async def chat(request: ChatRequest, http_request: Request):
+    """Answer a question from the PDF(s) using Gemini; fall back to plain retrieval if needed."""
+    client_id = http_request.client.host if http_request.client else "unknown"
+    if not rate_limiter.allow(client_id):
+        raise HTTPException(status_code=429, detail="Too many questions too quickly. Please wait a minute and try again.")
+
+    documents = []
+    for document_id in dict.fromkeys(request.document_ids):
+        document = DOCUMENTS.get(document_id)
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found. Upload the PDF again after restarting the API.")
+        documents.append(document)
+
+    history = trim_history([message.model_dump() for message in request.history])
+    query = retrieval_query(request.question, history)
+
+    hits: List[dict] = []
+    for document in documents:
+        hits.extend(retrieve(document, query, request.top_k))
+    hits.sort(key=lambda hit: hit["relevance"], reverse=True)
+    hits = hits[: request.top_k]
+
+    if not hits:
+        return {
+            "mode": "no_evidence",
+            "answer": "I couldn't find anything about that in the selected documents. Try different keywords.",
+            "cited_pages": [],
+            "sources": [],
+        }
+
+    prompt = build_user_prompt(request.question, history, hits, multi_doc=len(documents) > 1)
+    try:
+        answer = await gemini_client.generate(SYSTEM_PROMPT, prompt)
+    except gemini_client.GeminiError as error:
+        top = hits[0]
+        return {
+            "mode": "fallback",
+            "answer": f"{best_sentence(query, top['text'])} (p. {top['page']})",
+            "ai_error": error.code,
+            "cited_pages": [top["page"]],
+            "sources": hits,
+            "note": "The AI model is unavailable, so this is the closest passage from your PDF, not a written answer.",
+        }
+
+    return {"mode": "ai", "answer": answer, "cited_pages": cited_pages(answer, hits), "sources": hits}
 
 
 @app.get("/documents")
