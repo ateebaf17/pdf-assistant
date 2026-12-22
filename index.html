@@ -241,7 +241,7 @@ function answer(q,c){const ids=scopeIds(),low=q.toLowerCase();
  const b=bestSentence(query,hits[0].text),qset=new Set(toks(query));
  const follow=keywords(hits.map(h=>h.text).join(" "),12).filter(k=>!qset.has(k)).slice(0,3).map(k=>"What is "+k+"?");
  return{text:b.s,html:`<div>${hl(b.s,query)}</div><div class="muted" style="margin-top:6px">${esc(hits[0].doc)} · page ${hits[0].page}</div>`,hits,follow,query}}
-function chatView(){const c=S.convs.find(x=>x.id===S.cur&&!x.del)||null,rd=ready();
+function chatView(){const c=S.convs.find(x=>String(x.id)===String(S.cur)&&!x.del)||null,rd=ready();
  const scope=rd.length?`<div class="chips" style="margin-bottom:8px"><span class="muted">Ask across:</span>${rd.map(d=>`<label class="chip"><input type="checkbox" data-a="scope" data-id="${d.id}" ${T.off.has(d.id)?"":"checked"}>${esc(d.name)}</label>`).join("")}</div>`:"";
  const msgs=c&&c.msgs.length?c.msgs.map((m,i)=>{if(m.role=="user")return`<div class="m u"><div class="bub">${esc(m.text)}</div></div>`;
   if(m.pending)return`<div class="m a"><div class="bub"><span class="dots"><span></span><span></span><span></span></span></div></div>`;
