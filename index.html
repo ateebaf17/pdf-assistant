@@ -317,7 +317,7 @@ function hl(text,q){const qs=[...new Set(toks(q))];let h=esc(text);if(!qs.length
 
 /* ---------- state helpers ---------- */
 const ready=()=>S.docs.filter(d=>!d.del&&d.status==="ready");
-const scopeIds=()=>ready().filter(d=>!T.off.has(d.id)).map(d=>d.id);
+const scopeIds=()=>{const docs=ready();if(!docs.length)return[];if(T.chatDocId==="all")return docs.map(d=>d.id);let chosen=docs.find(d=>String(d.id)===String(T.chatDocId));if(!chosen){chosen=docs[0];T.chatDocId=chosen.id}return[chosen.id]};
 function newConv(){const c={id:S.nextId++,title:"New chat",msgs:[],del:0,updated:Date.now()};S.convs.push(c);S.cur=c.id;T.page="chat";cacheConversation(c);save();return c}
 function conv(){let c=S.convs.find(c=>c.id===S.cur&&!c.del);return c||newConv()}
 function docText(ids){return S.docs.filter(d=>ids.includes(d.id)).flatMap(d=>d.pages)}
@@ -389,7 +389,7 @@ function answer(q,c,selectedIds=null){const ids=selectedIds||scopeIds(),low=q.to
  const follow=keywords(hits.map(h=>h.text).join(" "),12).filter(k=>!qset.has(k)).slice(0,3).map(k=>"What is "+k+"?");
  return{text:b.s,html:`<div>${hl(b.s,query)}</div><div class="muted" style="margin-top:6px">${esc(hits[0].doc)} · page ${hits[0].page}</div>`,hits,follow,query}}
 function chatView(){const c=S.convs.find(x=>String(x.id)===String(S.cur)&&!x.del)||null,rd=ready();
- const scope=rd.length?`<div style="margin-bottom:8px"><div class="muted" style="margin-bottom:5px">Choose which PDF(s) to use for your question. Only checked documents will be used.</div><div class="chips">${rd.map(d=>`<label class="chip"><input type="checkbox" data-a="scope" data-id="${d.id}" ${T.off.has(d.id)?"":"checked"}>${esc(d.name)}</label>`).join("")}</div></div>`:"";
+ if(rd.length&&!rd.some(d=>String(d.id)===String(T.chatDocId))&&T.chatDocId!=="all")T.chatDocId=rd[0].id;const scope=rd.length?`<div style="margin-bottom:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)"><label for="chat-doc-select" style="display:block;font-weight:700;margin-bottom:6px">Select document to use</label><select id="chat-doc-select" data-a="chatdoc" style="width:100%;max-width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><option value="all" ${T.chatDocId==="all"?"selected":""}>All documents (search across every PDF)</option>${rd.map(d=>`<option value="${d.id}" ${String(T.chatDocId)===String(d.id)?"selected":""}>${esc(d.name)}</option>`).join("")}</select><div class="muted" style="font-size:.88rem;margin-top:5px">${T.chatDocId==="all"?"AI will search all processed PDFs.":"AI will use only the selected PDF."}</div></div>`:"";
  const msgs=c&&c.msgs.length?c.msgs.map((m,i)=>{if(m.role=="user")return`<div class="m u"><div class="bub">${esc(m.text)}</div></div>`;
   if(m.pending)return`<div class="m a"><div class="bub"><span class="dots"><span></span><span></span><span></span></span></div></div>`;
   const last=i==c.msgs.length-1;
@@ -406,7 +406,7 @@ async function processFiles(files){const addedIds=[];for(const f of files){const
   if(!d.pages.some(t=>t.trim()))throw new Error("no selectable text (scanned PDF? OCR is not supported yet)");d.chunks=chunk(d.pages);d.status="ready";
   const api=(S.settings.backendUrl||API_BASE).trim().replace(/\/+$/,"");if(api){try{const form=new FormData();form.append("file",new File([ab],f.name,{type:"application/pdf"}));const response=await fetch(api+"/documents",{method:"POST",body:form});if(!response.ok){let detail="HTTP "+response.status;try{detail=(await response.json()).detail||detail}catch(_){}throw new Error(detail)}const data=await response.json();d.backendId=data.document_id;d.backendStatus="connected"}catch(err){d.backendStatus="unavailable: "+err.message}}
  }catch(e){d.status="failed: "+e.message}
- save();render()}const firstReady=addedIds.find(id=>ready().some(d=>d.id===id));if(firstReady){T.off=new Set(ready().filter(d=>d.id!==firstReady).map(d=>d.id));T.aiDocs=[firstReady]}save();render()}
+ save();render()}const firstReady=addedIds.find(id=>ready().some(d=>d.id===id));if(firstReady){T.chatDocId=firstReady;T.aiDocs=[firstReady]}save();render()}
 async function preview(id){const box=$("#pv"+id);if(!box)return;if(box.innerHTML){box.innerHTML="";return}box.textContent="Loading…";const d=S.docs.find(x=>x.id==id);d.opened=Date.now();save();
  try{const blob=BL[id]||await DB.get("pdf"+id);if(!blob){box.textContent="The original file is not available.";return}const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;box.innerHTML="";const max=pdf.numPages;
   for(let p=1;p<=max;p++){const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1.2}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;box.appendChild(cv);await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
@@ -528,7 +528,7 @@ document.addEventListener("click",async e=>{const el=e.target.closest("[data-a]"
 
  case"saveprofile":S.settings.profileName=$("#profile-name").value.trim();S.settings.profileEmail=$("#profile-email").value.trim();save();toast("Profile saved on this device");render();break;
  case"set":{const k=el.dataset.k,v=el.dataset.v;S.settings[k]=(k=="topk")?+v:(k=="showsrc")?v=="true":v;save();render();break}}});
-document.addEventListener("change",e=>{if(e.target.dataset.a=="scope"){const n=+e.target.dataset.id;e.target.checked?T.off.delete(n):T.off.add(n)}if(e.target.dataset.a=="aidoc"){const n=+e.target.dataset.id;if(!Array.isArray(T.aiDocs))T.aiDocs=[];T.aiDocs=e.target.checked?[...new Set([...T.aiDocs,n])]:T.aiDocs.filter(x=>x!==n)}});
+document.addEventListener("change",e=>{if(e.target.id==="chat-doc-select"){T.chatDocId=e.target.value==="all"?"all":+e.target.value;render()}if(e.target.dataset.a=="aidoc"){const n=+e.target.dataset.id;if(!Array.isArray(T.aiDocs))T.aiDocs=[];T.aiDocs=e.target.checked?[...new Set([...T.aiDocs,n])]:T.aiDocs.filter(x=>x!==n)}});
 document.addEventListener("keydown",e=>{if(e.target.id=="ci"&&e.key=="Enter"&&!e.shiftKey){e.preventDefault();const t=e.target.value.trim();if(t){e.target.value="";e.target.style.height="auto";ask(t)}}});
 document.addEventListener("input",e=>{if(e.target.id==="ci"){e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px"}});
 document.addEventListener("input",e=>{const i=e.target.id;if(i=="gs")gsearch(e.target.value);else if(i=="dq")filterDocs(e.target.value);else if(i=="cq")$("#cl").innerHTML=convRows(e.target.value);else if(i=="hq")$("#hl").innerHTML=histRows(e.target.value)});
